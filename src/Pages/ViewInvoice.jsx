@@ -7,7 +7,7 @@ import { ArrowLeft, Download, Send } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { format, differenceInDays } from "date-fns";
-import InvoiceTemplate from "../components/invoice/InvoiceTemplate";
+import InvoiceTemplate from "../Components/invoice/InvoiceTemplate";
 
 export default function ViewInvoice() {
   const navigate = useNavigate();
