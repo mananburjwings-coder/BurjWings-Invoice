@@ -1,0 +1,43 @@
+{
+  "name": "Transportation",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "Type of transportation"
+    },
+    "name": {
+      "type": "string",
+      "description": "Name/Description of the service"
+    },
+    "from_location": {
+      "type": "string",
+      "description": "Starting location"
+    },
+    "to_location": {
+      "type": "string",
+      "description": "Destination"
+    },
+    "seater_options": {
+      "type": "array",
+      "description": "Available seater options with prices",
+      "items": {
+        "type": "object",
+        "properties": {
+          "seater": {
+            "type": "number",
+            "description": "Number of seats (7, 14, 22, 35, 50)"
+          },
+          "price": {
+            "type": "number",
+            "description": "Price for this seater option"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "type",
+    "name"
+  ]
+}

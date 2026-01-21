@@ -1,0 +1,77 @@
+{
+  "name": "CashBook",
+  "type": "object",
+  "properties": {
+    "invoice_id": {
+      "type": "string",
+      "description": "Related invoice ID"
+    },
+    "invoice_number": {
+      "type": "string",
+      "description": "Invoice number for reference"
+    },
+    "customer_name": {
+      "type": "string",
+      "description": "Customer name"
+    },
+    "total_cost_amount": {
+      "type": "number",
+      "description": "Total cost amount"
+    },
+    "selling_price": {
+      "type": "number",
+      "description": "Selling price"
+    },
+    "amount_received": {
+      "type": "number",
+      "description": "Amount received from customer"
+    },
+    "amount_due": {
+      "type": "number",
+      "description": "Remaining amount due"
+    },
+    "payment_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of payment"
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "Cash",
+        "Card",
+        "Bank Transfer",
+        "UPI",
+        "Cheque"
+      ],
+      "description": "Method of payment"
+    },
+    "attachment_url": {
+      "type": "string",
+      "description": "Uploaded attachment image URL"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes"
+    },
+    "branch": {
+      "type": "string",
+      "description": "Branch that recorded this entry"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Pending",
+        "Partially Paid",
+        "Fully Paid"
+      ],
+      "default": "Pending",
+      "description": "Payment status"
+    }
+  },
+  "required": [
+    "invoice_number",
+    "total_cost_amount",
+    "selling_price"
+  ]
+}

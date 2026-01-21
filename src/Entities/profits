@@ -1,0 +1,72 @@
+{
+  "name": "Profit",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "Invoice",
+        "Flight Ticket",
+        "Hotel Booking",
+        "Visa Service",
+        "Insurance",
+        "Other"
+      ],
+      "description": "Type of profit entry"
+    },
+    "invoice_number": {
+      "type": "string",
+      "description": "Related invoice or reference number"
+    },
+    "customer_name": {
+      "type": "string",
+      "description": "Customer name"
+    },
+    "total_amount": {
+      "type": "number",
+      "description": "Total transaction amount"
+    },
+    "cost_amount": {
+      "type": "number",
+      "description": "Cost or expense amount"
+    },
+    "profit_amount": {
+      "type": "number",
+      "description": "Net profit amount"
+    },
+    "profit_percentage": {
+      "type": "number",
+      "description": "Profit percentage"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date of transaction"
+    },
+    "branch": {
+      "type": "string",
+      "description": "Branch that recorded this profit"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional notes"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "Pending",
+        "Received",
+        "Completed"
+      ],
+      "default": "Pending",
+      "description": "Profit status"
+    }
+  },
+  "required": [
+    "type",
+    "customer_name",
+    "total_amount",
+    "cost_amount",
+    "profit_amount"
+  ]
+}

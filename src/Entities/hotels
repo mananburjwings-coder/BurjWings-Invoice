@@ -1,0 +1,42 @@
+{
+  "name": "Hotel",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of the hotel"
+    },
+    "description": {
+      "type": "string",
+      "description": "Description of the hotel"
+    },
+    "location": {
+      "type": "string",
+      "description": "Location of the hotel"
+    },
+    "price_per_night": {
+      "type": "number",
+      "description": "Price per night"
+    },
+    "extra_bed_charge": {
+      "type": "number",
+      "description": "Charge per extra bed per night"
+    },
+    "star_rating": {
+      "type": "number",
+      "description": "Star rating (1-5)"
+    },
+    "amenities": {
+      "type": "string",
+      "description": "Hotel amenities"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Image URL for the hotel"
+    }
+  },
+  "required": [
+    "name",
+    "price_per_night"
+  ]
+}

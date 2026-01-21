@@ -1,0 +1,39 @@
+{
+  "name": "Attraction",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of the attraction"
+    },
+    "description": {
+      "type": "string",
+      "description": "Description of the attraction"
+    },
+    "location": {
+      "type": "string",
+      "description": "Location of the attraction"
+    },
+    "adult_price": {
+      "type": "number",
+      "description": "Price per adult"
+    },
+    "child_price": {
+      "type": "number",
+      "description": "Price per child"
+    },
+    "duration": {
+      "type": "string",
+      "description": "Duration of the visit"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Image URL for the attraction"
+    }
+  },
+  "required": [
+    "name",
+    "adult_price",
+    "child_price"
+  ]
+}
