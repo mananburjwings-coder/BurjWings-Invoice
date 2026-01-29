@@ -49,21 +49,21 @@ const createEntity = (tableName) => ({
 export const base44 = {
   // Authentication methods
   // src/api/base44Client.js inside the auth object:
-auth: {
-  me: async () => {
-    // This ensures that even after refresh, the app thinks you are 
-    // from the "Dubai Branch" so you can see the data.
-    return { 
-      id: 'local-user', 
-      email: 'admin@test.com', 
-      branch: 'Dubai Branch' 
-    };
+  auth: {
+    me: async () => {
+      // This ensures that even after refresh, the app thinks you are
+      // from the "Dubai Branch" so you can see the data.
+      return {
+        id: "local-user",
+        email: "admin@test.com",
+        branch: "Dubai Branch",
+      };
+    },
+    updateMe: async (data) => {
+      console.log("Updating branch to:", data.branch);
+      return { success: true };
+    },
   },
-  updateMe: async (data) => {
-    console.log("Updating branch to:", data.branch);
-    return { success: true };
-  }
-},
 
   // Database Entities
   entities: {
@@ -77,6 +77,36 @@ auth: {
   },
 
   // Integration tools
+
+  // src/api/base44Client.js inside integrations.Core
+
+  UploadFile: async ({ file }) => {
+    // 1. Create a unique filename to avoid overwriting files
+    const fileExt = file.name.split(".").pop();
+    const fileName = `${Date.now()}-${Math.floor(Math.random() * 1000)}.${fileExt}`;
+    const filePath = `receipts/${fileName}`;
+
+    // 2. Perform the upload
+    const { data, error: uploadError } = await supabase.storage
+      .from("base44-prod") // This name MUST match the bucket you created in Step 1
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error("Upload Process Error:", uploadError);
+      throw uploadError;
+    }
+
+    // 3. Get the Public URL so the app can display the image later
+    const { data: urlData } = supabase.storage
+      .from("base44-prod")
+      .getPublicUrl(filePath);
+
+    return { file_url: urlData.publicUrl };
+  },
+
   integrations: {
     Core: {
       UploadFile: async ({ file }) => {

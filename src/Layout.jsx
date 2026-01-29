@@ -1,129 +1,146 @@
-import React from "react";
-import { Link, useLocation } from "react-router-dom";
-import { createPageUrl } from "@/utils";
-import {
-  LayoutDashboard,
-  MapPin,
-  Bus,
-  FileText,
-  Hotel,
-  DollarSign,
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, Outlet } from "react-router-dom";
+import { 
+  LayoutDashboard, 
+  MapPin, 
+  Hotel, 
+  Bus, 
+  FilePlus, 
+  Globe, 
+  Receipt, 
+  Wallet, 
+  TrendingUp, 
+  LogOut, 
+  Menu, 
+  Building2 
 } from "lucide-react";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarHeader,
-  SidebarProvider,
-  SidebarTrigger,
-  SidebarInset,
-} from "@/Components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
-const navigationItems = [
-  {
-    title: "Dashboard",
-    url: createPageUrl("Dashboard"),
-    icon: LayoutDashboard,
-  },
-  { title: "Attractions", url: createPageUrl("Attractions"), icon: MapPin },
-  { title: "Hotels", url: createPageUrl("Hotels"), icon: Hotel },
-  { title: "Transportation", url: createPageUrl("Transportation"), icon: Bus },
-  {
-    title: "Create Invoice",
-    url: createPageUrl("CreateInvoice"),
-    icon: FileText,
-  },
-  {
-    title: "Receipt Book",
-    url: createPageUrl("ReceiptBook"),
-    icon: DollarSign,
-  },
-  { title: "Visa Rates", url: createPageUrl("VisaRates"), icon: MapPin },
+const menuItems = [
+  { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
+  { icon: FilePlus, label: "Create Invoice", path: "/create-invoice" },
+  { icon: Receipt, label: "Receipt Book", path: "/receipt-book" },
+  { icon: Wallet, label: "Cash Book", path: "/cash-book" },
+  { icon: TrendingUp, label: "Profit Book", path: "/profit-book" },
+  { icon: MapPin, label: "Attractions", path: "/attractions" },
+  { icon: Hotel, label: "Hotels", path: "/hotels" },
+  { icon: Bus, label: "Transportation", path: "/transportation" },
+  { icon: Globe, label: "Visa Rates", path: "/visa-rates" },
 ];
 
-export default function Layout({ children }) {
+export default function Layout() {
+  const navigate = useNavigate();
   const location = useLocation();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
+  const [userBranch, setUserBranch] = useState("");
+
+  // --- AUTH GUARD LOGIC ---
+  useEffect(() => {
+    const isLoggedIn = localStorage.getItem("burjInvoice_loggedIn") === "true";
+    if (!isLoggedIn) {
+      navigate("/login");
+    } else {
+      setUserEmail(localStorage.getItem("burjInvoice_email") || "");
+      setUserBranch(localStorage.getItem("burjInvoice_branch") || "");
+    }
+  }, [navigate]);
+
+  const handleLogout = () => {
+    localStorage.clear();
+    navigate("/login");
+  };
+
+  // Helper component for the Sidebar content
+  const NavContent = () => (
+    <div className="flex flex-col h-full bg-slate-900 text-slate-300">
+      <div className="p-6 flex items-center gap-3 border-b border-slate-800">
+        <div className="bg-blue-600 p-2 rounded-lg">
+          <Building2 className="text-white w-6 h-6" />
+        </div>
+        <div>
+          <h1 className="font-bold text-white text-lg leading-tight">Burj Invoice</h1>
+          <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">
+            {userBranch || "Main Branch"}
+          </p>
+        </div>
+      </div>
+
+      <ScrollArea className="flex-1 px-4 py-6">
+        <nav className="space-y-1">
+          {menuItems.map((item) => {
+            const isActive = location.pathname === item.path;
+            return (
+              <Link key={item.path} to={item.path} onClick={() => setIsMobileMenuOpen(false)}>
+                <span
+                  className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group ${
+                    isActive
+                      ? "bg-blue-600 text-white shadow-lg shadow-blue-900/20"
+                      : "hover:bg-slate-800 hover:text-white"
+                  }`}
+                >
+                  <item.icon className={`w-5 h-5 ${isActive ? "text-white" : "text-slate-400 group-hover:text-white"}`} />
+                  <span className="font-medium">{item.label}</span>
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+      </ScrollArea>
+
+      <div className="p-4 border-t border-slate-800">
+        <div className="px-4 py-3 mb-4 rounded-lg bg-slate-800/50">
+          <p className="text-xs text-slate-500 truncate">Logged in as</p>
+          <p className="text-sm font-medium text-slate-200 truncate">{userEmail}</p>
+        </div>
+        <Button
+          variant="ghost"
+          className="w-full justify-start gap-3 text-slate-400 hover:text-red-400 hover:bg-red-400/10"
+          onClick={handleLogout}
+        >
+          <LogOut className="w-5 h-5" />
+          Logout
+        </Button>
+      </div>
+    </div>
+  );
 
   return (
-    <SidebarProvider defaultOpen={true}>
-      <div className="flex min-h-screen w-full bg-slate-50">
-        {/* SIDEBAR COMPONENT */}
-        <Sidebar className="fixed left-0 top-0 h-screen w-64 shrink-0 border-r border-blue-100 bg-white shadow-sm z-40">
-          <SidebarHeader className="border-b border-blue-100 p-6">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg overflow-hidden bg-blue-50 flex items-center justify-center">
-                <img
-                  src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68fc9498749965b6d9de5a72/877fb554b_WhatsAppImage2025-10-25at44624PM.jpg"
-                  alt="Logo"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div>
-                <h2 className="font-bold text-lg text-gray-900 leading-tight">
-                  InvoiceBook
-                </h2>
-                <p className="text-[10px] text-gray-500 uppercase tracking-wider">
-                  Management
-                </p>
-              </div>
-            </div>
-          </SidebarHeader>
+    <div className="flex min-h-screen bg-slate-50">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex w-72 flex-col fixed inset-y-0 z-50">
+        <NavContent />
+      </aside>
 
-          <SidebarContent className="p-3">
-            <SidebarGroup>
-              <SidebarGroupLabel className="text-xs font-semibold text-gray-400 uppercase px-3 py-4">
-                Menu
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {navigationItems.map((item) => (
-                    <SidebarMenuItem key={item.title}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={location.pathname === item.url}
-                        className={`transition-all duration-200 rounded-lg mb-1 h-11 ${
-                          location.pathname === item.url
-                            ? "bg-blue-600 text-white shadow-md hover:bg-blue-700"
-                            : "hover:bg-blue-50 text-gray-600"
-                        }`}
-                      >
-                        <Link
-                          to={item.url}
-                          className="flex items-center gap-3 px-3"
-                        >
-                          <item.icon
-                            className={`w-5 h-5 ${location.pathname === item.url ? "text-white" : "text-gray-400"}`}
-                          />
-                          <span className="font-medium">{item.title}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </SidebarContent>
-        </Sidebar>
+      {/* Main Viewport */}
+      <div className="flex-1 lg:ml-72 flex flex-col">
+        {/* Top Mobile Header */}
+        <header className="lg:hidden flex items-center justify-between p-4 bg-white border-b sticky top-0 z-40">
+          <div className="flex items-center gap-2">
+            <Building2 className="text-blue-600 w-6 h-6" />
+            <span className="font-bold text-slate-900">Burj Invoice</span>
+          </div>
+          
+          <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <Menu className="w-6 h-6" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="p-0 w-72 border-none">
+              <NavContent />
+            </SheetContent>
+          </Sheet>
+        </header>
 
-        {/* MAIN CONTENT AREA */}
-        <SidebarInset className="flex flex-col flex-1 min-w-0 md:pl-64">
-          {/* Mobile Header */}
-          <header className="flex h-16 items-center gap-4 border-b bg-white px-6 md:hidden">
-            <SidebarTrigger />
-            <h1 className="font-bold text-xl text-gray-900">InvoiceBook</h1>
-          </header>
-
-          {/* Page Content Holder */}
-          <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-8">
-            <div className="mx-auto max-w-7xl">{children}</div>
-          </main>
-        </SidebarInset>
+        {/* Content Area */}
+        <main className="flex-1">
+          {/* Dashboard, Attractions, etc. pages render here */}
+          <Outlet />
+        </main>
       </div>
-    </SidebarProvider>
+    </div>
   );
 }

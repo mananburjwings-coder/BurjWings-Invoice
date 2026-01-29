@@ -4,6 +4,7 @@ import Layout from "./Layout";
 
 // Import your Pages
 import Dashboard from "./Pages/Dashboard";
+import BranchLogin from "./Pages/BranchLogin";
 import Attractions from "./Pages/Attractions";
 import Hotels from "./Pages/Hotels";
 import Transportation from "./Pages/Transportation";
@@ -21,28 +22,31 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Layout>
-          <Routes>
-            {/* Redirect root "/" to dashboard */}
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Routes>
+          {/* 1. Public Route */}
+          <Route path="/login" element={<BranchLogin />} />
 
-            {/* Define all your page routes */}
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/attractions" element={<Attractions />} />
-            <Route path="/hotels" element={<Hotels />} />
-            <Route path="/transportation" element={<Transportation />} />
-            <Route path="/create-invoice" element={<CreateInvoice />} />
-            <Route path="/edit-invoice" element={<EditInvoice />} />
-            <Route path="/view-invoice" element={<ViewInvoice />} />
-            <Route path="/visa-rates" element={<VisaRates />} />
-            <Route path="/receipt-book" element={<ReceiptBook />} />
-            <Route path="/cash-book" element={<CashBook />} />
-            <Route path="/profit-book" element={<ProfitBook />} />
+          {/* 2. Protected Routes (Wrapped in Layout) */}
+          <Route element={<Layout />}>
+            {/* Redirect root to dashboard */}
+            <Route index element={<Navigate to="/dashboard" replace />} />
+            
+            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="attractions" element={<Attractions />} />
+            <Route path="hotels" element={<Hotels />} />
+            <Route path="transportation" element={<Transportation />} />
+            <Route path="create-invoice" element={<CreateInvoice />} />
+            <Route path="edit-invoice" element={<EditInvoice />} />
+            <Route path="view-invoice" element={<ViewInvoice />} />
+            <Route path="visa-rates" element={<VisaRates />} />
+            <Route path="receipt-book" element={<ReceiptBook />} />
+            <Route path="cash-book" element={<CashBook />} />
+            <Route path="profit-book" element={<ProfitBook />} />
+          </Route>
 
-            {/* Catch-all for 404 - redirects to dashboard */}
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
-        </Layout>
+          {/* 3. Fallback Route */}
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
       </BrowserRouter>
     </QueryClientProvider>
   );
