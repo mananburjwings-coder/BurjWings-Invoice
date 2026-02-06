@@ -8,13 +8,12 @@ import BranchLogin from "./Pages/BranchLogin";
 import Attractions from "./Pages/Attractions";
 import Hotels from "./Pages/Hotels";
 import Transportation from "./Pages/Transportation";
+import SicTransport from "./Pages/SicTransport"; // Added for SIC Transport Management
 import CreateInvoice from "./Pages/CreateInvoice";
 import EditInvoice from "./Pages/EditInvoice";
 import ViewInvoice from "./Pages/ViewInvoice";
 import VisaRates from "./Pages/VisaRates";
 import ReceiptBook from "./Pages/ReceiptBook";
-import CashBook from "./Pages/CashBook";
-import ProfitBook from "./Pages/ProfitBook";
 
 const queryClient = new QueryClient();
 
@@ -35,13 +34,13 @@ function App() {
             <Route path="attractions" element={<Attractions />} />
             <Route path="hotels" element={<Hotels />} />
             <Route path="transportation" element={<Transportation />} />
+            <Route path="sic-transport" element={<SicTransport />} /> {/* New Route */}
             <Route path="create-invoice" element={<CreateInvoice />} />
             <Route path="edit-invoice" element={<EditInvoice />} />
             <Route path="view-invoice" element={<ViewInvoice />} />
             <Route path="visa-rates" element={<VisaRates />} />
             <Route path="receipt-book" element={<ReceiptBook />} />
-            <Route path="cash-book" element={<CashBook />} />
-            <Route path="profit-book" element={<ProfitBook />} />
+        
           </Route>
 
           {/* 3. Fallback Route */}

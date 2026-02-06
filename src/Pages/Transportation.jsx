@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Bus, MapPin, Users, X, Pencil } from "lucide-react";
+import { Plus, Bus, MapPin, X, Pencil, Eye } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +31,7 @@ export default function Transportation() {
   });
 
   const queryClient = useQueryClient();
+  const userRole = localStorage.getItem("burjInvoice_role") || "viewer";
 
   const { data: transportation = [], isLoading } = useQuery({
     queryKey: ["transportation"],
@@ -41,7 +42,10 @@ export default function Transportation() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Transportation.create(data),
+    mutationFn: (data) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Transportation.create(data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["transportation"] });
       setShowForm(false);
@@ -63,8 +67,10 @@ export default function Transportation() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) =>
-      base44.entities.Transportation.update(id, data),
+    mutationFn: ({ id, data }) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Transportation.update(id, data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["transportation"] });
       setShowForm(false);
@@ -86,7 +92,10 @@ export default function Transportation() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Transportation.delete(id),
+    mutationFn: (id) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Transportation.delete(id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["transportation"] });
     },
@@ -112,6 +121,7 @@ export default function Transportation() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (userRole !== "admin") return;
     const data = {
       ...formData,
       seater_options: formData.seater_options
@@ -157,13 +167,15 @@ export default function Transportation() {
             </h1>
             <p className="text-gray-600 mt-2">Manage your transport services</p>
           </div>
-          <Button
-            onClick={() => setShowForm(true)}
-            className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg"
-          >
-            <Plus className="w-5 h-5 mr-2" />
-            Add Transportation
-          </Button>
+          {userRole === "admin" && (
+            <Button
+              onClick={() => setShowForm(true)}
+              className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              Add Transportation
+            </Button>
+          )}
         </div>
 
         {isLoading ? (
@@ -180,13 +192,15 @@ export default function Transportation() {
               <p className="text-gray-500 mb-6">
                 Start by adding your first transport option
               </p>
-              <Button
-                onClick={() => setShowForm(true)}
-                className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
-              >
-                <Plus className="w-5 h-5 mr-2" />
-                Add First Transport
-              </Button>
+              {userRole === "admin" && (
+                <Button
+                  onClick={() => setShowForm(true)}
+                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+                >
+                  <Plus className="w-5 h-5 mr-2" />
+                  Add First Transport
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
@@ -213,16 +227,22 @@ export default function Transportation() {
                         onClick={() => handleEdit(transport)}
                         className="hover:bg-blue-50 hover:text-blue-600"
                       >
-                        <Pencil className="w-4 h-4" />
+                        {userRole === "admin" ? (
+                          <Pencil className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => deleteMutation.mutate(transport.id)}
-                        className="hover:bg-red-50 hover:text-red-600"
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
+                      {userRole === "admin" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => deleteMutation.mutate(transport.id)}
+                          className="hover:bg-red-50 hover:text-red-600"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </CardHeader>
@@ -247,7 +267,11 @@ export default function Transportation() {
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle className="text-2xl">
-                {editingId ? "Edit Transportation" : "Add New Transportation"}
+                {userRole === "admin"
+                  ? editingId
+                    ? "Edit Transportation"
+                    : "Add New Transportation"
+                  : "View Transportation Details"}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -255,6 +279,7 @@ export default function Transportation() {
                 <Label htmlFor="name">Name/Description *</Label>
                 <Input
                   id="name"
+                  disabled={userRole !== "admin"}
                   value={formData.name}
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
@@ -268,6 +293,7 @@ export default function Transportation() {
                   <Label htmlFor="from_location">From Location</Label>
                   <Input
                     id="from_location"
+                    disabled={userRole !== "admin"}
                     value={formData.from_location}
                     onChange={(e) =>
                       setFormData({
@@ -282,6 +308,7 @@ export default function Transportation() {
                   <Label htmlFor="to_location">To Location</Label>
                   <Input
                     id="to_location"
+                    disabled={userRole !== "admin"}
                     value={formData.to_location}
                     onChange={(e) =>
                       setFormData({ ...formData, to_location: e.target.value })
@@ -310,6 +337,7 @@ export default function Transportation() {
                         id={`seater-${seater}`}
                         type="number"
                         step="0.01"
+                        disabled={userRole !== "admin"}
                         value={formData.seater_options[index]?.price || ""}
                         onChange={(e) => {
                           const newSeaterOptions = [...formData.seater_options];
@@ -334,21 +362,23 @@ export default function Transportation() {
                   variant="outline"
                   onClick={handleCloseForm}
                 >
-                  Cancel
+                  {userRole === "admin" ? "Cancel" : "Close"}
                 </Button>
-                <Button
-                  type="submit"
-                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
-                  disabled={
-                    createMutation.isPending || updateMutation.isPending
-                  }
-                >
-                  {createMutation.isPending || updateMutation.isPending
-                    ? "Saving..."
-                    : editingId
-                      ? "Update Transportation"
-                      : "Add Transportation"}
-                </Button>
+                {userRole === "admin" && (
+                  <Button
+                    type="submit"
+                    className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+                    disabled={
+                      createMutation.isPending || updateMutation.isPending
+                    }
+                  >
+                    {createMutation.isPending || updateMutation.isPending
+                      ? "Saving..."
+                      : editingId
+                        ? "Update Transportation"
+                        : "Add Transportation"}
+                  </Button>
+                )}
               </div>
             </form>
           </DialogContent>

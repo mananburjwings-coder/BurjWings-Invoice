@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,8 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Plus, MapPin, Clock, Users, Baby, X, Pencil } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Plus, MapPin, Clock, Users, Baby, X, Pencil, Eye } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export default function Attractions() {
   const [showForm, setShowForm] = useState(false);
@@ -20,43 +24,69 @@ export default function Attractions() {
     adult_price: "",
     child_price: "",
     duration: "",
-    image_url: ""
+    image_url: "",
   });
 
   const queryClient = useQueryClient();
+  const userRole = localStorage.getItem("burjInvoice_role") || "viewer";
 
   const { data: attractions = [], isLoading } = useQuery({
-    queryKey: ['attractions'],
+    queryKey: ["attractions"],
     queryFn: async () => {
       const data = await base44.entities.Attraction.list();
-      return data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      return data.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
     },
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Attraction.create(data),
+    mutationFn: (data) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Attraction.create(data);
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['attractions'] });
+      queryClient.invalidateQueries({ queryKey: ["attractions"] });
       setShowForm(false);
       setEditingId(null);
-      setFormData({ name: "", description: "", location: "", adult_price: "", child_price: "", duration: "", image_url: "" });
+      setFormData({
+        name: "",
+        description: "",
+        location: "",
+        adult_price: "",
+        child_price: "",
+        duration: "",
+        image_url: "",
+      });
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Attraction.update(id, data),
+    mutationFn: ({ id, data }) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Attraction.update(id, data);
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['attractions'] });
+      queryClient.invalidateQueries({ queryKey: ["attractions"] });
       setShowForm(false);
       setEditingId(null);
-      setFormData({ name: "", description: "", location: "", adult_price: "", child_price: "", duration: "", image_url: "" });
+      setFormData({
+        name: "",
+        description: "",
+        location: "",
+        adult_price: "",
+        child_price: "",
+        duration: "",
+        image_url: "",
+      });
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Attraction.delete(id),
+    mutationFn: (id) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Attraction.delete(id);
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['attractions'] });
+      queryClient.invalidateQueries({ queryKey: ["attractions"] });
     },
   });
 
@@ -69,17 +99,18 @@ export default function Attractions() {
       adult_price: attraction.adult_price?.toString() || "",
       child_price: attraction.child_price?.toString() || "",
       duration: attraction.duration || "",
-      image_url: attraction.image_url || ""
+      image_url: attraction.image_url || "",
     });
     setShowForm(true);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (userRole !== "admin") return;
     const data = {
       ...formData,
       adult_price: parseFloat(formData.adult_price) || 0,
-      child_price: parseFloat(formData.child_price) || 0
+      child_price: parseFloat(formData.child_price) || 0,
     };
 
     if (editingId) {
@@ -92,7 +123,15 @@ export default function Attractions() {
   const handleCloseForm = () => {
     setShowForm(false);
     setEditingId(null);
-    setFormData({ name: "", description: "", location: "", adult_price: "", child_price: "", duration: "", image_url: "" });
+    setFormData({
+      name: "",
+      description: "",
+      location: "",
+      adult_price: "",
+      child_price: "",
+      duration: "",
+      image_url: "",
+    });
   };
 
   return (
@@ -100,43 +139,60 @@ export default function Attractions() {
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <div>
-            <h1 className="text-3xl md:text-4xl font-bold text-gray-900">Attractions</h1>
-            <p className="text-gray-600 mt-2">Manage your tourist attractions</p>
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900">
+              Attractions
+            </h1>
+            <p className="text-gray-600 mt-2">
+              Manage your tourist attractions
+            </p>
           </div>
-          <Button 
-            onClick={() => setShowForm(true)}
-            className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg"
-          >
-            <Plus className="w-5 h-5 mr-2" />
-            Add Attraction
-          </Button>
+          {userRole === "admin" && (
+            <Button
+              onClick={() => setShowForm(true)}
+              className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              Add Attraction
+            </Button>
+          )}
         </div>
 
         {isLoading ? (
-          <div className="text-center py-12 text-gray-500">Loading attractions...</div>
+          <div className="text-center py-12 text-gray-500">
+            Loading attractions...
+          </div>
         ) : attractions.length === 0 ? (
           <Card className="bg-white/80 backdrop-blur-sm border-blue-100">
             <CardContent className="py-16 text-center">
               <MapPin className="w-20 h-20 mx-auto text-gray-300 mb-4" />
-              <h3 className="text-xl font-semibold text-gray-700 mb-2">No Attractions Yet</h3>
-              <p className="text-gray-500 mb-6">Start by adding your first tourist attraction</p>
-              <Button 
-                onClick={() => setShowForm(true)}
-                className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
-              >
-                <Plus className="w-5 h-5 mr-2" />
-                Add First Attraction
-              </Button>
+              <h3 className="text-xl font-semibold text-gray-700 mb-2">
+                No Attractions Yet
+              </h3>
+              <p className="text-gray-500 mb-6">
+                Start by adding your first tourist attraction
+              </p>
+              {userRole === "admin" && (
+                <Button
+                  onClick={() => setShowForm(true)}
+                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+                >
+                  <Plus className="w-5 h-5 mr-2" />
+                  Add First Attraction
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {attractions.map((attraction) => (
-              <Card key={attraction.id} className="bg-white/80 backdrop-blur-sm border-blue-100 shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden group">
+              <Card
+                key={attraction.id}
+                className="bg-white/80 backdrop-blur-sm border-blue-100 shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden group"
+              >
                 {attraction.image_url && (
                   <div className="h-48 overflow-hidden">
-                    <img 
-                      src={attraction.image_url} 
+                    <img
+                      src={attraction.image_url}
                       alt={attraction.name}
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
                     />
@@ -152,21 +208,29 @@ export default function Attractions() {
                         onClick={() => handleEdit(attraction)}
                         className="hover:bg-blue-50 hover:text-blue-600"
                       >
-                        <Pencil className="w-4 h-4" />
+                        {userRole === "admin" ? (
+                          <Pencil className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => deleteMutation.mutate(attraction.id)}
-                        className="hover:bg-red-50 hover:text-red-600"
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
+                      {userRole === "admin" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => deleteMutation.mutate(attraction.id)}
+                          className="hover:bg-red-50 hover:text-red-600"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-gray-600 text-sm mb-4">{attraction.description}</p>
+                  <p className="text-gray-600 text-sm mb-4">
+                    {attraction.description}
+                  </p>
                   <div className="space-y-2">
                     {attraction.location && (
                       <div className="flex items-center gap-2 text-sm text-gray-600">
@@ -183,11 +247,13 @@ export default function Attractions() {
                     <div className="pt-2 space-y-1">
                       <div className="flex items-center gap-2 text-base font-bold text-blue-600">
                         <Users className="w-4 h-4" />
-                        Adult: AED {(parseFloat(attraction.adult_price) || 0).toFixed(2)}
+                        Adult: AED{" "}
+                        {(parseFloat(attraction.adult_price) || 0).toFixed(2)}
                       </div>
                       <div className="flex items-center gap-2 text-base font-bold text-green-600">
                         <Baby className="w-4 h-4" />
-                        Child: AED {(parseFloat(attraction.child_price) || 0).toFixed(2)}
+                        Child: AED{" "}
+                        {(parseFloat(attraction.child_price) || 0).toFixed(2)}
                       </div>
                     </div>
                   </div>
@@ -201,7 +267,11 @@ export default function Attractions() {
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle className="text-2xl">
-                {editingId ? "Edit Attraction" : "Add New Attraction"}
+                {userRole === "admin"
+                  ? editingId
+                    ? "Edit Attraction"
+                    : "Add New Attraction"
+                  : "View Attraction Details"}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -209,8 +279,11 @@ export default function Attractions() {
                 <Label htmlFor="name">Attraction Name *</Label>
                 <Input
                   id="name"
+                  disabled={userRole !== "admin"}
                   value={formData.name}
-                  onChange={(e) => setFormData({...formData, name: e.target.value})}
+                  onChange={(e) =>
+                    setFormData({ ...formData, name: e.target.value })
+                  }
                   placeholder="e.g., Burj Khalifa"
                   required
                 />
@@ -219,8 +292,11 @@ export default function Attractions() {
                 <Label htmlFor="description">Description</Label>
                 <Textarea
                   id="description"
+                  disabled={userRole !== "admin"}
                   value={formData.description}
-                  onChange={(e) => setFormData({...formData, description: e.target.value})}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
                   placeholder="Describe the attraction..."
                   rows={3}
                 />
@@ -230,8 +306,11 @@ export default function Attractions() {
                   <Label htmlFor="location">Location</Label>
                   <Input
                     id="location"
+                    disabled={userRole !== "admin"}
                     value={formData.location}
-                    onChange={(e) => setFormData({...formData, location: e.target.value})}
+                    onChange={(e) =>
+                      setFormData({ ...formData, location: e.target.value })
+                    }
                     placeholder="e.g., Dubai, UAE"
                   />
                 </div>
@@ -239,8 +318,11 @@ export default function Attractions() {
                   <Label htmlFor="duration">Duration</Label>
                   <Input
                     id="duration"
+                    disabled={userRole !== "admin"}
                     value={formData.duration}
-                    onChange={(e) => setFormData({...formData, duration: e.target.value})}
+                    onChange={(e) =>
+                      setFormData({ ...formData, duration: e.target.value })
+                    }
                     placeholder="e.g., 2-3 hours"
                   />
                 </div>
@@ -252,8 +334,11 @@ export default function Attractions() {
                     id="adult_price"
                     type="number"
                     step="0.01"
+                    disabled={userRole !== "admin"}
                     value={formData.adult_price}
-                    onChange={(e) => setFormData({...formData, adult_price: e.target.value})}
+                    onChange={(e) =>
+                      setFormData({ ...formData, adult_price: e.target.value })
+                    }
                     placeholder="0.00"
                     required
                   />
@@ -264,8 +349,11 @@ export default function Attractions() {
                     id="child_price"
                     type="number"
                     step="0.01"
+                    disabled={userRole !== "admin"}
                     value={formData.child_price}
-                    onChange={(e) => setFormData({...formData, child_price: e.target.value})}
+                    onChange={(e) =>
+                      setFormData({ ...formData, child_price: e.target.value })
+                    }
                     placeholder="0.00"
                     required
                   />
@@ -275,22 +363,37 @@ export default function Attractions() {
                 <Label htmlFor="image_url">Image URL</Label>
                 <Input
                   id="image_url"
+                  disabled={userRole !== "admin"}
                   value={formData.image_url}
-                  onChange={(e) => setFormData({...formData, image_url: e.target.value})}
+                  onChange={(e) =>
+                    setFormData({ ...formData, image_url: e.target.value })
+                  }
                   placeholder="https://..."
                 />
               </div>
               <div className="flex justify-end gap-3 pt-4">
-                <Button type="button" variant="outline" onClick={handleCloseForm}>
-                  Cancel
-                </Button>
-                <Button 
-                  type="submit" 
-                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
-                  disabled={createMutation.isPending || updateMutation.isPending}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleCloseForm}
                 >
-                  {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : (editingId ? "Update Attraction" : "Add Attraction")}
+                  {userRole === "admin" ? "Cancel" : "Close"}
                 </Button>
+                {userRole === "admin" && (
+                  <Button
+                    type="submit"
+                    className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+                    disabled={
+                      createMutation.isPending || updateMutation.isPending
+                    }
+                  >
+                    {createMutation.isPending || updateMutation.isPending
+                      ? "Saving..."
+                      : editingId
+                        ? "Update Attraction"
+                        : "Add Attraction"}
+                  </Button>
+                )}
               </div>
             </form>
           </DialogContent>

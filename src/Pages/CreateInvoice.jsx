@@ -1,5 +1,6 @@
+// --- src/Pages/CreateInvoice.jsx ---
+import { base44 } from "../api/base44Client";
 import React, { useState, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,42 +9,98 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, CheckCircle, MapPin, Bus, Hotel, Calendar, Clock, Save, Eye, Plus, X, ChevronLeft, ChevronRight, Globe } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Loader2,
+  CheckCircle,
+  MapPin,
+  Bus,
+  Hotel,
+  Calendar,
+  Clock,
+  Save,
+  Eye,
+  Plus,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Globe,
+  Navigation,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { differenceInDays } from "date-fns";
 
+const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
+  if (totalPages <= 1) return null;
+
+  return (
+    <div className="flex items-center justify-center gap-2 mt-4 pt-4 border-t">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => onPageChange(currentPage - 1)}
+        disabled={currentPage === 1}
+      >
+        <ChevronLeft className="w-4 h-4" />
+      </Button>
+      <span className="text-sm text-gray-600">
+        Page {currentPage} of {totalPages}
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => onPageChange(currentPage + 1)}
+        disabled={currentPage === totalPages}
+      >
+        <ChevronRight className="w-4 h-4" />
+      </Button>
+    </div>
+  );
+};
+
 export default function CreateInvoice() {
   const navigate = useNavigate();
-  
+  const userRole = localStorage.getItem("burjInvoice_role") || "viewer";
+
   const getTodayDate = () => {
     const today = new Date();
-    return today.toISOString().split('T')[0];
+    return today.toISOString().split("T")[0];
   };
-  
+
   const [customerInfo, setCustomerInfo] = useState({
     customer_name: "",
     customer_phone: "",
+    country_code: "+971",
     start_tour_date: "",
     end_tour_date: "",
     number_of_adults: 1,
     number_of_children: 0,
-    notes: ""
+    notes: "",
   });
 
   const [sellingPrice, setSellingPrice] = useState("");
-
   const [selectedVisa, setSelectedVisa] = useState(null);
   const [visaQuantities, setVisaQuantities] = useState({
     adults: 0,
-    children: 0
+    children: 0,
   });
 
   const [selectedAttractions, setSelectedAttractions] = useState({});
   const [attractionDates, setAttractionDates] = useState({});
   const [attractionTimes, setAttractionTimes] = useState({});
   const [attractionQuantities, setAttractionQuantities] = useState({});
+
+  const [selectedSicTransports, setSelectedSicTransports] = useState({});
+  const [sicTransportQuantities, setSicTransportQuantities] = useState({});
+  const [sicSearchTerm, setSicSearchTerm] = useState("");
+
   const [selectedTransportation, setSelectedTransportation] = useState({});
   const [transportDates, setTransportDates] = useState({});
   const [transportSeaters, setTransportSeaters] = useState({});
@@ -56,47 +113,83 @@ export default function CreateInvoice() {
   const [searchTerm, setSearchTerm] = useState("");
   const [transportSearchTerm, setTransportSearchTerm] = useState("");
   const [createdInvoiceId, setCreatedInvoiceId] = useState(null);
-  
-  // Pagination states
+
   const [attractionPage, setAttractionPage] = useState(1);
   const [hotelPage, setHotelPage] = useState(1);
   const [transportPage, setTransportPage] = useState(1);
+  const [sicPage, setSicPage] = useState(1);
   const itemsPerPage = 10;
 
-  const { data: currentUser } = useQuery({
-    queryKey: ['currentUser'],
+  useQuery({
+    queryKey: ["currentUser"],
     queryFn: () => base44.auth.me(),
   });
 
   const { data: attractions = [] } = useQuery({
-    queryKey: ['attractions'],
+    queryKey: ["attractions"],
     queryFn: async () => {
       const data = await base44.entities.Attraction.list();
-      return data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      return data.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
     },
   });
 
   const { data: transportation = [] } = useQuery({
-    queryKey: ['transportation'],
+    queryKey: ["transportation"],
     queryFn: async () => {
       const data = await base44.entities.Transportation.list();
-      return data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      return data.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
     },
   });
 
+  const { data: sicTransports = [] } = useQuery({
+    queryKey: ["sic-transports"],
+    queryFn: async () => {
+      const data = await base44.entities.SicTransport.list();
+      return data.sort((a, b) =>
+        (a.place_name || "").localeCompare(b.place_name || ""),
+      );
+    },
+  });
+
+  const toggleSicTransport = (sicTransport) => {
+    setSelectedSicTransports((prev) => {
+      const newSelection = { ...prev };
+      if (newSelection[sicTransport.id]) {
+        delete newSelection[sicTransport.id];
+        setSicTransportQuantities((prevQtys) => {
+          const newQtys = { ...prevQtys };
+          delete newQtys[sicTransport.id];
+          return newQtys;
+        });
+      } else {
+        newSelection[sicTransport.id] = sicTransport;
+        setSicTransportQuantities((prevQtys) => ({
+          ...prevQtys,
+          [sicTransport.id]: {
+            adults: customerInfo.number_of_adults || 1,
+            children: customerInfo.number_of_children || 0,
+          },
+        }));
+      }
+      return newSelection;
+    });
+  };
+
   const { data: hotels = [] } = useQuery({
-    queryKey: ['hotels'],
+    queryKey: ["hotels"],
     queryFn: async () => {
       const data = await base44.entities.Hotel.list();
-      return data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      return data.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
     },
   });
 
   const { data: visas = [] } = useQuery({
-    queryKey: ['visas'],
+    queryKey: ["visas"],
     queryFn: async () => {
       const data = await base44.entities.Visa.list();
-      return data.sort((a, b) => (a.country || '').localeCompare(b.country || ''));
+      return data.sort((a, b) =>
+        (a.country || "").localeCompare(b.country || ""),
+      );
     },
   });
 
@@ -104,41 +197,34 @@ export default function CreateInvoice() {
     mutationFn: (data) => base44.entities.Invoice.create(data),
   });
 
-  useEffect(() => {
-    setVisaQuantities({
-      adults: customerInfo.number_of_adults || 0,
-      children: customerInfo.number_of_children || 0
-    });
-  }, [customerInfo.number_of_adults, customerInfo.number_of_children]);
-
   const toggleAttraction = (attraction) => {
-    setSelectedAttractions(prev => {
-      const newSelection = {...prev};
+    setSelectedAttractions((prev) => {
+      const newSelection = { ...prev };
       if (newSelection[attraction.id]) {
         delete newSelection[attraction.id];
-        setAttractionDates(prevDates => {
-          const newDates = {...prevDates};
+        setAttractionDates((prevDates) => {
+          const newDates = { ...prevDates };
           delete newDates[attraction.id];
           return newDates;
         });
-        setAttractionTimes(prevTimes => {
-          const newTimes = {...prevTimes};
+        setAttractionTimes((prevTimes) => {
+          const newTimes = { ...prevTimes };
           delete newTimes[attraction.id];
           return newTimes;
         });
-        setAttractionQuantities(prevQtys => {
-          const newQtys = {...prevQtys};
+        setAttractionQuantities((prevQtys) => {
+          const newQtys = { ...prevQtys };
           delete newQtys[attraction.id];
           return newQtys;
         });
       } else {
         newSelection[attraction.id] = attraction;
-        setAttractionQuantities(prevQtys => ({
+        setAttractionQuantities((prevQtys) => ({
           ...prevQtys,
           [attraction.id]: {
             adults: customerInfo.number_of_adults || 1,
-            children: customerInfo.number_of_children || 0
-          }
+            children: customerInfo.number_of_children || 0,
+          },
         }));
       }
       return newSelection;
@@ -146,30 +232,30 @@ export default function CreateInvoice() {
   };
 
   const toggleTransport = (transport) => {
-    setSelectedTransportation(prev => {
-      const newSelection = {...prev};
+    setSelectedTransportation((prev) => {
+      const newSelection = { ...prev };
       if (newSelection[transport.id]) {
         delete newSelection[transport.id];
-        setTransportDates(prevDates => {
-          const newDates = {...prevDates};
+        setTransportDates((prevDates) => {
+          const newDates = { ...prevDates };
           delete newDates[transport.id];
           return newDates;
         });
-        setTransportSeaters(prevSeaters => {
-          const newSeaters = {...prevSeaters};
+        setTransportSeaters((prevSeaters) => {
+          const newSeaters = { ...prevSeaters };
           delete newSeaters[transport.id];
           return newSeaters;
         });
       } else {
         newSelection[transport.id] = transport;
-        setTransportDates(prev => ({
+        setTransportDates((prev) => ({
           ...prev,
-          [transport.id]: ['']
+          [transport.id]: [""],
         }));
         if (transport.seater_options && transport.seater_options.length > 0) {
-          setTransportSeaters(prev => ({
+          setTransportSeaters((prev) => ({
             ...prev,
-            [transport.id]: transport.seater_options[0].seater
+            [transport.id]: transport.seater_options[0].seater,
           }));
         }
       }
@@ -178,58 +264,58 @@ export default function CreateInvoice() {
   };
 
   const addTransportDate = (transportId) => {
-    setTransportDates(prev => ({
+    setTransportDates((prev) => ({
       ...prev,
-      [transportId]: [...(prev[transportId] || []), '']
+      [transportId]: [...(prev[transportId] || []), ""],
     }));
   };
 
   const removeTransportDate = (transportId, index) => {
-    setTransportDates(prev => {
+    setTransportDates((prev) => {
       const dates = prev[transportId] || [];
       if (dates.length <= 1) return prev;
       return {
         ...prev,
-        [transportId]: dates.filter((_, i) => i !== index)
+        [transportId]: dates.filter((_, i) => i !== index),
       };
     });
   };
 
   const updateTransportDate = (transportId, index, value) => {
-    setTransportDates(prev => {
+    setTransportDates((prev) => {
       const dates = [...(prev[transportId] || [])];
       dates[index] = value;
       return {
         ...prev,
-        [transportId]: dates
+        [transportId]: dates,
       };
     });
   };
 
   const toggleHotel = (hotel) => {
-    setSelectedHotels(prev => {
-      const newSelection = {...prev};
+    setSelectedHotels((prev) => {
+      const newSelection = { ...prev };
       if (newSelection[hotel.id]) {
         delete newSelection[hotel.id];
-        setHotelDates(prevDates => {
-          const newDates = {...prevDates};
+        setHotelDates((prevDates) => {
+          const newDates = { ...prevDates };
           delete newDates[hotel.id];
           return newDates;
         });
-        setHotelRooms(prevRooms => {
-          const newRooms = {...prevRooms};
+        setHotelRooms((prevRooms) => {
+          const newRooms = { ...prevRooms };
           delete newRooms[hotel.id];
           return newRooms;
         });
-        setHotelExtraBeds(prevBeds => {
-          const newBeds = {...prevBeds};
+        setHotelExtraBeds((prevBeds) => {
+          const newBeds = { ...prevBeds };
           delete newBeds[hotel.id];
           return newBeds;
         });
       } else {
         newSelection[hotel.id] = hotel;
-        setHotelRooms(prev => ({...prev, [hotel.id]: 1}));
-        setHotelExtraBeds(prev => ({...prev, [hotel.id]: 0}));
+        setHotelRooms((prev) => ({ ...prev, [hotel.id]: 1 }));
+        setHotelExtraBeds((prev) => ({ ...prev, [hotel.id]: 0 }));
       }
       return newSelection;
     });
@@ -237,88 +323,149 @@ export default function CreateInvoice() {
 
   const calculateTotal = () => {
     let attractionsTotal = 0;
-    if (selectedAttractions && typeof selectedAttractions === 'object') {
-      attractionsTotal = Object.entries(selectedAttractions).reduce((sum, [id, attraction]) => {
-        if (!attraction) return sum;
-        const qtys = attractionQuantities && attractionQuantities[id] ? attractionQuantities[id] : { adults: 0, children: 0 };
-        const adultPrice = parseFloat(attraction.adult_price) || 0;
-        const childPrice = parseFloat(attraction.child_price) || 0;
-        return sum + (adultPrice * (qtys.adults || 0)) + (childPrice * (qtys.children || 0));
-      }, 0);
+    if (selectedAttractions && typeof selectedAttractions === "object") {
+      attractionsTotal = Object.entries(selectedAttractions).reduce(
+        (sum, [id, attraction]) => {
+          if (!attraction) return sum;
+          const qtys =
+            attractionQuantities && attractionQuantities[id]
+              ? attractionQuantities[id]
+              : { adults: 0, children: 0 };
+          const adultPrice = parseFloat(attraction.adult_price) || 0;
+          const childPrice = parseFloat(attraction.child_price) || 0;
+          return (
+            sum +
+            adultPrice * (qtys.adults || 0) +
+            childPrice * (qtys.children || 0)
+          );
+        },
+        0,
+      );
+    }
+
+    let sicTotal = 0;
+    if (selectedSicTransports && typeof selectedSicTransports === "object") {
+      sicTotal = Object.entries(selectedSicTransports).reduce(
+        (sum, [id, transport]) => {
+          if (!transport) return sum;
+          const qtys = sicTransportQuantities[id] || { adults: 0, children: 0 };
+          const adultPrice = parseFloat(transport.adult_price) || 0;
+          const childPrice = parseFloat(transport.child_price) || 0;
+          return (
+            sum +
+            adultPrice * (qtys.adults || 0) +
+            childPrice * (qtys.children || 0)
+          );
+        },
+        0,
+      );
     }
 
     let transportTotal = 0;
-    if (selectedTransportation && typeof selectedTransportation === 'object') {
-      transportTotal = Object.entries(selectedTransportation).reduce((sum, [id, item]) => {
-        if (!item) return sum;
-        const dates = transportDates && transportDates[id] ? transportDates[id].filter(d => d !== '') : [];
-        const daysCount = dates.length || 0;
-        
-        let price = 0;
-        if (item.seater_options && item.seater_options.length > 0) {
-          const selectedSeater = transportSeaters[id];
-          const seaterOption = item.seater_options.find(opt => opt.seater === selectedSeater);
-          price = seaterOption ? parseFloat(seaterOption.price) || 0 : 0;
-        }
-        
-        return sum + (price * daysCount);
-      }, 0);
+    if (selectedTransportation && typeof selectedTransportation === "object") {
+      transportTotal = Object.entries(selectedTransportation).reduce(
+        (sum, [id, item]) => {
+          if (!item) return sum;
+          const dates =
+            transportDates && transportDates[id]
+              ? transportDates[id].filter((d) => d !== "")
+              : [];
+          const daysCount = dates.length || 0;
+
+          let price = 0;
+          if (item.seater_options && item.seater_options.length > 0) {
+            const selectedSeater = transportSeaters[id];
+            const seaterOption = item.seater_options.find(
+              (opt) => opt.seater === selectedSeater,
+            );
+            price = seaterOption ? parseFloat(seaterOption.price) || 0 : 0;
+          }
+
+          return sum + price * daysCount;
+        },
+        0,
+      );
     }
 
     let hotelsTotal = 0;
-    if (selectedHotels && typeof selectedHotels === 'object' && hotelDates && typeof hotelDates === 'object') {
-      hotelsTotal = Object.entries(selectedHotels).reduce((sum, [id, hotel]) => {
-        if (!hotel) return sum;
-        const dates = hotelDates[id];
-        const rooms = hotelRooms[id] || 1;
-        const extraBeds = hotelExtraBeds[id] || 0;
-        if (dates && dates.check_in && dates.check_out) {
-          const checkIn = new Date(dates.check_in);
-          const checkOut = new Date(dates.check_out);
-          const nights = differenceInDays(checkOut, checkIn);
-          if (nights > 0) {
-            const pricePerNight = parseFloat(hotel.price_per_night) || 0;
-            const extraBedCharge = parseFloat(hotel.extra_bed_charge) || 0;
-            return sum + ((pricePerNight * rooms + extraBedCharge * extraBeds) * nights);
+    if (
+      selectedHotels &&
+      typeof selectedHotels === "object" &&
+      hotelDates &&
+      typeof hotelDates === "object"
+    ) {
+      hotelsTotal = Object.entries(selectedHotels).reduce(
+        (sum, [id, hotel]) => {
+          if (!hotel) return sum;
+          const dates = hotelDates[id];
+          const rooms = hotelRooms[id] || 1;
+          const extraBeds = hotelExtraBeds[id] || 0;
+          if (dates && dates.check_in && dates.check_out) {
+            const checkIn = new Date(dates.check_in);
+            const checkOut = new Date(dates.check_out);
+            const nights = differenceInDays(checkOut, checkIn);
+            if (nights > 0) {
+              const pricePerNight = parseFloat(hotel.price_per_night) || 0;
+              const extraBedCharge = parseFloat(hotel.extra_bed_charge) || 0;
+              return (
+                sum +
+                (pricePerNight * rooms + extraBedCharge * extraBeds) * nights
+              );
+            }
           }
-        }
-        return sum;
-      }, 0);
+          return sum;
+        },
+        0,
+      );
     }
 
     let visaTotal = 0;
     if (selectedVisa) {
-      const adultVisaCost = (visaQuantities.adults || 0) * (parseFloat(selectedVisa.adult_price) || 0);
-      const childVisaCost = (visaQuantities.children || 0) * (parseFloat(selectedVisa.child_price) || 0);
+      const adultVisaCost =
+        (visaQuantities.adults || 0) *
+        (parseFloat(selectedVisa.adult_price) || 0);
+      const childVisaCost =
+        (visaQuantities.children || 0) *
+        (parseFloat(selectedVisa.child_price) || 0);
       visaTotal = adultVisaCost + childVisaCost;
     }
 
-    return attractionsTotal + transportTotal + hotelsTotal + visaTotal;
+    return (
+      attractionsTotal + sicTotal + transportTotal + hotelsTotal + visaTotal
+    );
   };
 
   const handleSubmit = async () => {
+    const selling = parseFloat(sellingPrice) || 0;
+    const total = calculateTotal();
+
+    if (selling <= 0) {
+      setSuccess("Error: Please enter a valid Selling Price greater than 0.");
+      return;
+    }
+
     setSubmitting(true);
-    setSuccess(null); // Clear previous messages
+    setSuccess(null);
 
     try {
-      const total = calculateTotal();
-      const selling = parseFloat(sellingPrice) || 0;
       const profit = selling - total;
-      const invoiceNumber = `INV-${Date.now()}`;
+
+      // હાઇલાઇટ કરેલો ફેરફાર: ઇન્વોઇસ નંબર ની પાછળ નામ જોડ્યું
+      const nameSuffix = customerInfo.customer_name
+        ? `-${customerInfo.customer_name.replace(/\s+/g, "-")}`
+        : "";
+      const invoiceNumber = `INV-${Date.now()}${nameSuffix}`;
 
       const invoiceData = {
         invoice_number: invoiceNumber,
         customer_name: customerInfo.customer_name,
         customer_phone: customerInfo.customer_phone || null,
-        // Convert dates to null if empty to avoid DB errors
         start_tour_date: customerInfo.start_tour_date || null,
         end_tour_date: customerInfo.end_tour_date || null,
-        // Ensure integers for counts
         number_of_adults: parseInt(customerInfo.number_of_adults) || 0,
         number_of_children: parseInt(customerInfo.number_of_children) || 0,
         notes: customerInfo.notes || null,
-        branch: currentUser?.branch || "Unknown",
-        // Visa Details
+        branch: localStorage.getItem("burjInvoice_branch"),
         visa_required: !!selectedVisa,
         visa_duration: selectedVisa ? selectedVisa.duration : null,
         visa_adult_count: parseInt(visaQuantities.adults) || 0,
@@ -330,12 +477,10 @@ export default function CreateInvoice() {
             visaQuantities.adults * (selectedVisa?.adult_price || 0) +
               visaQuantities.children * (selectedVisa?.child_price || 0),
           ) || 0,
-        // Financials
         selling_price: selling,
         profit_amount: profit,
         total_amount: total,
         status: "Pending",
-        // Map selections to arrays (Supabase SDK handles JSONB automatically)
         selected_attractions: Object.entries(selectedAttractions || {}).map(
           ([id, attraction]) => ({
             id,
@@ -348,6 +493,16 @@ export default function CreateInvoice() {
             booking_time: attractionTimes[id] || null,
           }),
         ),
+        selected_sic_transports: Object.entries(
+          selectedSicTransports || {},
+        ).map(([id, transport]) => ({
+          id,
+          place_name: transport?.place_name || "",
+          adult_price: parseFloat(transport?.adult_price) || 0,
+          child_price: parseFloat(transport?.child_price) || 0,
+          adult_quantity: parseInt(sicTransportQuantities[id]?.adults) || 0,
+          child_quantity: parseInt(sicTransportQuantities[id]?.children) || 0,
+        })),
         selected_transportation: Object.entries(
           selectedTransportation || {},
         ).map(([id, transport]) => ({
@@ -408,37 +563,30 @@ export default function CreateInvoice() {
     }
   };
 
-  const isDateInTourRange = (date) => {
-    if (!customerInfo.start_tour_date || !customerInfo.end_tour_date || !date) return true;
-    const startDate = new Date(customerInfo.start_tour_date);
-    const endDate = new Date(customerInfo.end_tour_date);
-    const checkDate = new Date(date);
-    // Set hours to 0 for accurate date comparison without time issues
-    startDate.setHours(0, 0, 0, 0);
-    endDate.setHours(0, 0, 0, 0);
-    checkDate.setHours(0, 0, 0, 0);
-
-    return checkDate >= startDate && checkDate <= endDate;
-  };
-
   const getMinMaxDates = () => {
     return {
-      min: customerInfo.start_tour_date || '',
-      max: customerInfo.end_tour_date || ''
+      min: customerInfo.start_tour_date || "",
+      max: customerInfo.end_tour_date || "",
     };
   };
 
-  const filteredAttractions = attractions.filter(attr => 
-    attr.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (attr.location && attr.location.toLowerCase().includes(searchTerm.toLowerCase()))
+  const filteredAttractions = attractions.filter(
+    (attr) =>
+      attr.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (attr.location &&
+        attr.location.toLowerCase().includes(searchTerm.toLowerCase())),
   );
 
-  const filteredTransportation = transportation.filter(trans =>
-    trans.name.toLowerCase().includes(transportSearchTerm.toLowerCase()) ||
-    trans.type.toLowerCase().includes(transportSearchTerm.toLowerCase())
+  const filteredSicTransports = sicTransports.filter((sic) =>
+    sic.place_name.toLowerCase().includes(sicSearchTerm.toLowerCase()),
   );
 
-  // Pagination logic
+  const filteredTransportation = transportation.filter(
+    (trans) =>
+      trans.name.toLowerCase().includes(transportSearchTerm.toLowerCase()) ||
+      trans.type.toLowerCase().includes(transportSearchTerm.toLowerCase()),
+  );
+
   const paginateItems = (items, page) => {
     const startIndex = (page - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
@@ -447,52 +595,41 @@ export default function CreateInvoice() {
 
   const getTotalPages = (items) => Math.ceil(items.length / itemsPerPage);
 
-  const paginatedAttractions = paginateItems(filteredAttractions, attractionPage);
+  const paginatedAttractions = paginateItems(
+    filteredAttractions,
+    attractionPage,
+  );
   const attractionTotalPages = getTotalPages(filteredAttractions);
+
+  const paginatedSic = paginateItems(filteredSicTransports, sicPage);
+  const sicTotalPages = getTotalPages(filteredSicTransports);
 
   const paginatedHotels = paginateItems(hotels, hotelPage);
   const hotelTotalPages = getTotalPages(hotels);
 
-  const paginatedTransportation = paginateItems(filteredTransportation, transportPage);
+  const paginatedTransportation = paginateItems(
+    filteredTransportation,
+    transportPage,
+  );
   const transportTotalPages = getTotalPages(filteredTransportation);
 
   const total = calculateTotal();
-  const hasSelections = (selectedAttractions && Object.keys(selectedAttractions).length > 0) || 
-                        (selectedTransportation && Object.keys(selectedTransportation).length > 0) ||
-                        (selectedHotels && Object.keys(selectedHotels).length > 0) ||
-                        selectedVisa;
-  const canSubmit = customerInfo.customer_name && hasSelections && sellingPrice && parseFloat(sellingPrice) > 0;
+  const hasSelections =
+    (selectedAttractions && Object.keys(selectedAttractions).length > 0) ||
+    (selectedSicTransports && Object.keys(selectedSicTransports).length > 0) ||
+    (selectedTransportation &&
+      Object.keys(selectedTransportation).length > 0) ||
+    (selectedHotels && Object.keys(selectedHotels).length > 0) ||
+    selectedVisa;
 
-  const PaginationControls = ({ currentPage, totalPages, onPageChange }) => {
-    if (totalPages <= 1) return null;
-    
-    return (
-      <div className="flex items-center justify-center gap-2 mt-4 pt-4 border-t">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onPageChange(currentPage - 1)}
-          disabled={currentPage === 1}
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </Button>
-        <span className="text-sm text-gray-600">
-          Page {currentPage} of {totalPages}
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onPageChange(currentPage + 1)}
-          disabled={currentPage === totalPages}
-        >
-          <ChevronRight className="w-4 h-4" />
-        </Button>
-      </div>
-    );
-  };
+  const canSubmit =
+    customerInfo.customer_name &&
+    hasSelections &&
+    sellingPrice &&
+    parseFloat(sellingPrice) > 0;
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-6 md:p-8 pb-30 lg:pb-28">
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <div>
@@ -531,7 +668,7 @@ export default function CreateInvoice() {
                   <Label htmlFor="customer_name">Full Name *</Label>
                   <Input
                     id="customer_name"
-                    name="customer_name" // Required for browser autofill
+                    name="customer_name"
                     autoComplete="name"
                     value={customerInfo.customer_name}
                     onChange={(e) =>
@@ -597,17 +734,23 @@ export default function CreateInvoice() {
                           ...customerInfo,
                           number_of_adults: adults,
                         });
-                        if (
-                          selectedAttractions &&
-                          typeof selectedAttractions === "object"
-                        ) {
+                        setVisaQuantities((prev) => ({
+                          ...prev,
+                          adults: adults,
+                        }));
+                        if (selectedAttractions) {
                           Object.keys(selectedAttractions).forEach((id) => {
                             setAttractionQuantities((prev) => ({
                               ...prev,
-                              [id]: {
-                                ...(prev && prev[id] ? prev[id] : {}),
-                                adults: adults,
-                              },
+                              [id]: { ...prev[id], adults: adults },
+                            }));
+                          });
+                        }
+                        if (selectedSicTransports) {
+                          Object.keys(selectedSicTransports).forEach((id) => {
+                            setSicTransportQuantities((prev) => ({
+                              ...prev,
+                              [id]: { ...prev[id], adults: adults },
                             }));
                           });
                         }
@@ -627,17 +770,23 @@ export default function CreateInvoice() {
                           ...customerInfo,
                           number_of_children: children,
                         });
-                        if (
-                          selectedAttractions &&
-                          typeof selectedAttractions === "object"
-                        ) {
+                        setVisaQuantities((prev) => ({
+                          ...prev,
+                          children: children,
+                        }));
+                        if (selectedAttractions) {
                           Object.keys(selectedAttractions).forEach((id) => {
                             setAttractionQuantities((prev) => ({
                               ...prev,
-                              [id]: {
-                                ...(prev && prev[id] ? prev[id] : {}),
-                                children: children,
-                              },
+                              [id]: { ...prev[id], children: children },
+                            }));
+                          });
+                        }
+                        if (selectedSicTransports) {
+                          Object.keys(selectedSicTransports).forEach((id) => {
+                            setSicTransportQuantities((prev) => ({
+                              ...prev,
+                              [id]: { ...prev[id], children: children },
                             }));
                           });
                         }
@@ -904,9 +1053,7 @@ export default function CreateInvoice() {
                                         setAttractionQuantities((prev) => ({
                                           ...prev,
                                           [attraction.id]: {
-                                            ...(prev && prev[attraction.id]
-                                              ? prev[attraction.id]
-                                              : {}),
+                                            ...(prev[attraction.id] || {}),
                                             adults:
                                               parseInt(e.target.value) || 0,
                                           },
@@ -929,9 +1076,7 @@ export default function CreateInvoice() {
                                         setAttractionQuantities((prev) => ({
                                           ...prev,
                                           [attraction.id]: {
-                                            ...(prev && prev[attraction.id]
-                                              ? prev[attraction.id]
-                                              : {}),
+                                            ...(prev[attraction.id] || {}),
                                             children:
                                               parseInt(e.target.value) || 0,
                                           },
@@ -1027,6 +1172,131 @@ export default function CreateInvoice() {
 
             <Card
               className="bg-white/80 backdrop-blur-sm border-blue-100 shadow-lg"
+              id="sic-section"
+            >
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Navigation className="w-5 h-5 text-blue-500" />
+                  Select SIC Transport (Seat-in-Coach)
+                </CardTitle>
+                <div className="mt-4">
+                  <Input
+                    placeholder="Search places..."
+                    value={sicSearchTerm}
+                    onChange={(e) => {
+                      setSicSearchTerm(e.target.value);
+                      setSicPage(1);
+                    }}
+                    className="max-w-md"
+                  />
+                </div>
+              </CardHeader>
+              <CardContent>
+                {filteredSicTransports.length === 0 ? (
+                  <p className="text-gray-500 text-center py-4">
+                    No SIC transfers found
+                  </p>
+                ) : (
+                  <>
+                    <div className="space-y-3">
+                      {paginatedSic.map((transport) => (
+                        <div
+                          key={transport.id}
+                          className={`p-4 border-2 rounded-xl transition-all duration-200 ${
+                            selectedSicTransports[transport.id]
+                              ? "border-blue-500 bg-blue-50"
+                              : "border-gray-200 hover:border-blue-300"
+                          }`}
+                        >
+                          <div
+                            className="flex items-start gap-3 cursor-pointer"
+                            onClick={() => toggleSicTransport(transport)}
+                          >
+                            <Checkbox
+                              checked={!!selectedSicTransports[transport.id]}
+                              onCheckedChange={() =>
+                                toggleSicTransport(transport)
+                              }
+                            />
+                            <div className="flex-1">
+                              <h4 className="font-semibold text-gray-900">
+                                {transport.place_name}
+                              </h4>
+                              <div className="flex gap-4 mt-1">
+                                <p className="text-blue-600 font-bold text-sm">
+                                  Adult: AED{" "}
+                                  {(
+                                    parseFloat(transport.adult_price) || 0
+                                  ).toFixed(2)}
+                                </p>
+                                <p className="text-green-600 font-bold text-sm">
+                                  Child: AED{" "}
+                                  {(
+                                    parseFloat(transport.child_price) || 0
+                                  ).toFixed(2)}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                          {selectedSicTransports[transport.id] && (
+                            <div className="mt-3 ml-7 grid grid-cols-2 gap-3">
+                              <div>
+                                <Label className="text-sm">Adults</Label>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  value={
+                                    sicTransportQuantities[transport.id]
+                                      ?.adults || 0
+                                  }
+                                  onChange={(e) =>
+                                    setSicTransportQuantities((prev) => ({
+                                      ...prev,
+                                      [transport.id]: {
+                                        ...prev[transport.id],
+                                        adults: parseInt(e.target.value) || 0,
+                                      },
+                                    }))
+                                  }
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-sm">Children</Label>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  value={
+                                    sicTransportQuantities[transport.id]
+                                      ?.children || 0
+                                  }
+                                  onChange={(e) =>
+                                    setSicTransportQuantities((prev) => ({
+                                      ...prev,
+                                      [transport.id]: {
+                                        ...prev[transport.id],
+                                        children: parseInt(e.target.value) || 0,
+                                      },
+                                    }))
+                                  }
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <PaginationControls
+                      currentPage={sicPage}
+                      totalPages={sicTotalPages}
+                      onPageChange={setSicPage}
+                    />
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card
+              className="bg-white/80 backdrop-blur-sm border-blue-100 shadow-lg"
               id="hotel-section"
             >
               <CardHeader>
@@ -1113,9 +1383,7 @@ export default function CreateInvoice() {
                                       setHotelDates((prev) => ({
                                         ...prev,
                                         [hotel.id]: {
-                                          ...(prev && prev[hotel.id]
-                                            ? prev[hotel.id]
-                                            : {}),
+                                          ...(prev[hotel.id] || {}),
                                           check_in: e.target.value,
                                         },
                                       }))
@@ -1143,9 +1411,7 @@ export default function CreateInvoice() {
                                       setHotelDates((prev) => ({
                                         ...prev,
                                         [hotel.id]: {
-                                          ...(prev && prev[hotel.id]
-                                            ? prev[hotel.id]
-                                            : {}),
+                                          ...(prev[hotel.id] || {}),
                                           check_out: e.target.value,
                                         },
                                       }))
@@ -1336,7 +1602,7 @@ export default function CreateInvoice() {
                                     (date, index) => (
                                       <div
                                         key={index}
-                                        className="flex gap-2 items-center"
+                                        className="flex gap-2 items-center mb-2"
                                       >
                                         <Input
                                           type="date"
@@ -1446,6 +1712,46 @@ export default function CreateInvoice() {
                                     <span>AED {childTotal.toFixed(2)}</span>
                                   </div>
                                 )}
+                              </div>
+                            );
+                          },
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                {selectedSicTransports &&
+                  Object.keys(selectedSicTransports).length > 0 && (
+                    <div>
+                      <h4 className="font-semibold text-sm text-gray-600 mb-2">
+                        SIC Transfers
+                      </h4>
+                      <div className="space-y-2">
+                        {Object.entries(selectedSicTransports).map(
+                          ([id, item]) => {
+                            if (!item) return null;
+                            const qtys = sicTransportQuantities[id] || {
+                              adults: 0,
+                              children: 0,
+                            };
+                            const adultTotal =
+                              (parseFloat(item.adult_price) || 0) *
+                              (qtys.adults || 0);
+                            const childTotal =
+                              (parseFloat(item.child_price) || 0) *
+                              (qtys.children || 0);
+                            const totalCost = adultTotal + childTotal;
+                            return (
+                              <div key={id} className="text-sm">
+                                <div className="flex justify-between font-semibold text-gray-700">
+                                  <span>{item.place_name}</span>
+                                  <span>AED {totalCost.toFixed(2)}</span>
+                                </div>
+                                <div className="flex justify-between text-xs text-gray-500 ml-2">
+                                  <span>
+                                    {qtys.adults} Ad / {qtys.children} Ch
+                                  </span>
+                                </div>
                               </div>
                             );
                           },
@@ -1704,10 +2010,10 @@ export default function CreateInvoice() {
           </div>
         </div>
       </div>
-
-      <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50">
+      {/* Fixed Navigation Bar */}
+      <div className="fixed bottom-6 left-0 lg:left-72 right-0 flex justify-center z-50 px-4">
         <div className="bg-white/90 backdrop-blur-sm shadow-2xl rounded-full px-6 py-3 border border-blue-200">
-          <div className="flex gap-4">
+          <div className="flex gap-2 md:gap-4 overflow-x-auto no-scrollbar">
             <Button
               variant="outline"
               onClick={() =>
@@ -1715,7 +2021,7 @@ export default function CreateInvoice() {
                   .getElementById("attraction-section")
                   ?.scrollIntoView({ behavior: "smooth" })
               }
-              className="rounded-full hover:bg-blue-50"
+              className="rounded-full hover:bg-blue-50 whitespace-nowrap"
             >
               <MapPin className="w-4 h-4 mr-2" />
               Attractions
@@ -1727,7 +2033,7 @@ export default function CreateInvoice() {
                   .getElementById("visa-section")
                   ?.scrollIntoView({ behavior: "smooth" })
               }
-              className="rounded-full hover:bg-blue-50"
+              className="rounded-full hover:bg-blue-50 whitespace-nowrap"
             >
               <Globe className="w-4 h-4 mr-2" />
               Visa
@@ -1736,10 +2042,22 @@ export default function CreateInvoice() {
               variant="outline"
               onClick={() =>
                 document
+                  .getElementById("sic-section")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
+              className="rounded-full hover:bg-blue-50 whitespace-nowrap"
+            >
+              <Navigation className="w-4 h-4 mr-2" />
+              SIC
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() =>
+                document
                   .getElementById("hotel-section")
                   ?.scrollIntoView({ behavior: "smooth" })
               }
-              className="rounded-full hover:bg-blue-50"
+              className="rounded-full hover:bg-blue-50 whitespace-nowrap"
             >
               <Hotel className="w-4 h-4 mr-2" />
               Hotels
@@ -1751,14 +2069,14 @@ export default function CreateInvoice() {
                   .getElementById("transport-section")
                   ?.scrollIntoView({ behavior: "smooth" })
               }
-              className="rounded-full hover:bg-blue-50"
+              className="rounded-full hover:bg-blue-50 whitespace-nowrap"
             >
               <Bus className="w-4 h-4 mr-2" />
-              Transportation
+              Transport
             </Button>
           </div>
         </div>
       </div>
     </div>
   );
-          }
+}

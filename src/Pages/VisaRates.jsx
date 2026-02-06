@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Globe, Calendar, X, Pencil } from "lucide-react";
+import { Plus, Globe, Calendar, X, Pencil, Eye } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +31,7 @@ export default function VisaRates() {
   });
 
   const queryClient = useQueryClient();
+  const userRole = localStorage.getItem("burjInvoice_role") || "viewer";
 
   const { data: visas = [], isLoading } = useQuery({
     queryKey: ["visas"],
@@ -43,7 +44,10 @@ export default function VisaRates() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Visa.create(data),
+    mutationFn: (data) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Visa.create(data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["visas"] });
       setShowForm(false);
@@ -58,7 +62,10 @@ export default function VisaRates() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Visa.update(id, data),
+    mutationFn: ({ id, data }) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Visa.update(id, data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["visas"] });
       setShowForm(false);
@@ -73,7 +80,10 @@ export default function VisaRates() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Visa.delete(id),
+    mutationFn: (id) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Visa.delete(id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["visas"] });
     },
@@ -92,6 +102,8 @@ export default function VisaRates() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (userRole !== "admin") return;
+
     const data = {
       ...formData,
       adult_price: parseFloat(formData.adult_price) || 0,
@@ -136,13 +148,15 @@ export default function VisaRates() {
               Manage visa pricing for different countries
             </p>
           </div>
-          <Button
-            onClick={() => setShowForm(true)}
-            className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg"
-          >
-            <Plus className="w-5 h-5 mr-2" />
-            Add Visa Rate
-          </Button>
+          {userRole === "admin" && (
+            <Button
+              onClick={() => setShowForm(true)}
+              className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              Add Visa Rate
+            </Button>
+          )}
         </div>
 
         {isLoading ? (
@@ -159,13 +173,15 @@ export default function VisaRates() {
               <p className="text-gray-500 mb-6">
                 Start by adding your first visa rate
               </p>
-              <Button
-                onClick={() => setShowForm(true)}
-                className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
-              >
-                <Plus className="w-5 h-5 mr-2" />
-                Add First Visa Rate
-              </Button>
+              {userRole === "admin" && (
+                <Button
+                  onClick={() => setShowForm(true)}
+                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+                >
+                  <Plus className="w-5 h-5 mr-2" />
+                  Add First Visa Rate
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
@@ -208,16 +224,22 @@ export default function VisaRates() {
                               onClick={() => handleEdit(visa)}
                               className="h-7 w-7 hover:bg-blue-100"
                             >
-                              <Pencil className="w-3 h-3" />
+                              {userRole === "admin" ? (
+                                <Pencil className="w-3 h-3" />
+                              ) : (
+                                <Eye className="w-3 h-3" />
+                              )}
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => deleteMutation.mutate(visa.id)}
-                              className="h-7 w-7 hover:bg-red-100"
-                            >
-                              <X className="w-3 h-3" />
-                            </Button>
+                            {userRole === "admin" && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => deleteMutation.mutate(visa.id)}
+                                className="h-7 w-7 hover:bg-red-100"
+                              >
+                                <X className="w-3 h-3" />
+                              </Button>
+                            )}
                           </div>
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-sm">
@@ -253,7 +275,11 @@ export default function VisaRates() {
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle className="text-2xl">
-                {editingId ? "Edit Visa Rate" : "Add New Visa Rate"}
+                {userRole === "admin"
+                  ? editingId
+                    ? "Edit Visa Rate"
+                    : "Add New Visa Rate"
+                  : "View Visa Details"}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -261,6 +287,7 @@ export default function VisaRates() {
                 <Label htmlFor="country">Country *</Label>
                 <Input
                   id="country"
+                  disabled={userRole !== "admin"}
                   value={formData.country}
                   onChange={(e) =>
                     setFormData({ ...formData, country: e.target.value })
@@ -272,6 +299,7 @@ export default function VisaRates() {
               <div>
                 <Label htmlFor="duration">Duration *</Label>
                 <Select
+                  disabled={userRole !== "admin"}
                   value={formData.duration}
                   onValueChange={(value) =>
                     setFormData({ ...formData, duration: value })
@@ -293,6 +321,7 @@ export default function VisaRates() {
                     id="adult_price"
                     type="number"
                     step="0.01"
+                    disabled={userRole !== "admin"}
                     value={formData.adult_price}
                     onChange={(e) =>
                       setFormData({ ...formData, adult_price: e.target.value })
@@ -307,6 +336,7 @@ export default function VisaRates() {
                     id="child_price"
                     type="number"
                     step="0.01"
+                    disabled={userRole !== "admin"}
                     value={formData.child_price}
                     onChange={(e) =>
                       setFormData({ ...formData, child_price: e.target.value })
@@ -322,21 +352,23 @@ export default function VisaRates() {
                   variant="outline"
                   onClick={handleCloseForm}
                 >
-                  Cancel
+                  {userRole === "admin" ? "Cancel" : "Close"}
                 </Button>
-                <Button
-                  type="submit"
-                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
-                  disabled={
-                    createMutation.isPending || updateMutation.isPending
-                  }
-                >
-                  {createMutation.isPending || updateMutation.isPending
-                    ? "Saving..."
-                    : editingId
-                      ? "Update Visa Rate"
-                      : "Add Visa Rate"}
-                </Button>
+                {userRole === "admin" && (
+                  <Button
+                    type="submit"
+                    className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+                    disabled={
+                      createMutation.isPending || updateMutation.isPending
+                    }
+                  >
+                    {createMutation.isPending || updateMutation.isPending
+                      ? "Saving..."
+                      : editingId
+                        ? "Update Visa Rate"
+                        : "Add Visa Rate"}
+                  </Button>
+                )}
               </div>
             </form>
           </DialogContent>

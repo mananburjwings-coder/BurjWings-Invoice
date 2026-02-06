@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Plus, Hotel, MapPin, Star, X, Pencil } from "lucide-react";
+import { Plus, Hotel, MapPin, Star, X, Pencil, Eye } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +29,7 @@ export default function Hotels() {
   });
 
   const queryClient = useQueryClient();
+  const userRole = localStorage.getItem("burjInvoice_role") || "viewer";
 
   const { data: hotels = [], isLoading } = useQuery({
     queryKey: ["hotels"],
@@ -39,7 +40,10 @@ export default function Hotels() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Hotel.create(data),
+    mutationFn: (data) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Hotel.create(data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hotels"] });
       setShowForm(false);
@@ -58,7 +62,10 @@ export default function Hotels() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Hotel.update(id, data),
+    mutationFn: ({ id, data }) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Hotel.update(id, data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hotels"] });
       setShowForm(false);
@@ -77,7 +84,10 @@ export default function Hotels() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Hotel.delete(id),
+    mutationFn: (id) => {
+      if (userRole !== "admin") throw new Error("Unauthorized");
+      return base44.entities.Hotel.delete(id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hotels"] });
     },
@@ -100,6 +110,8 @@ export default function Hotels() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (userRole !== "admin") return;
+
     const data = {
       ...formData,
       price_per_night: parseFloat(formData.price_per_night),
@@ -145,13 +157,15 @@ export default function Hotels() {
               Manage your hotel accommodations
             </p>
           </div>
-          <Button
-            onClick={() => setShowForm(true)}
-            className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg"
-          >
-            <Plus className="w-5 h-5 mr-2" />
-            Add Hotel
-          </Button>
+          {userRole === "admin" && (
+            <Button
+              onClick={() => setShowForm(true)}
+              className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg"
+            >
+              <Plus className="w-5 h-5 mr-2" />
+              Add Hotel
+            </Button>
+          )}
         </div>
 
         {isLoading ? (
@@ -168,13 +182,15 @@ export default function Hotels() {
               <p className="text-gray-500 mb-6">
                 Start by adding your first hotel
               </p>
-              <Button
-                onClick={() => setShowForm(true)}
-                className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
-              >
-                <Plus className="w-5 h-5 mr-2" />
-                Add First Hotel
-              </Button>
+              {userRole === "admin" && (
+                <Button
+                  onClick={() => setShowForm(true)}
+                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+                >
+                  <Plus className="w-5 h-5 mr-2" />
+                  Add First Hotel
+                </Button>
+              )}
             </CardContent>
           </Card>
         ) : (
@@ -215,16 +231,22 @@ export default function Hotels() {
                         onClick={() => handleEdit(hotel)}
                         className="hover:bg-blue-50 hover:text-blue-600"
                       >
-                        <Pencil className="w-4 h-4" />
+                        {userRole === "admin" ? (
+                          <Pencil className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => deleteMutation.mutate(hotel.id)}
-                        className="hover:bg-red-50 hover:text-red-600"
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
+                      {userRole === "admin" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => deleteMutation.mutate(hotel.id)}
+                          className="hover:bg-red-50 hover:text-red-600"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </CardHeader>
@@ -267,7 +289,11 @@ export default function Hotels() {
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle className="text-2xl">
-                {editingId ? "Edit Hotel" : "Add New Hotel"}
+                {userRole === "admin"
+                  ? editingId
+                    ? "Edit Hotel"
+                    : "Add New Hotel"
+                  : "View Hotel Details"}
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -276,6 +302,7 @@ export default function Hotels() {
                 <Input
                   id="name"
                   value={formData.name}
+                  disabled={userRole !== "admin"}
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
@@ -288,6 +315,7 @@ export default function Hotels() {
                 <Textarea
                   id="description"
                   value={formData.description}
+                  disabled={userRole !== "admin"}
                   onChange={(e) =>
                     setFormData({ ...formData, description: e.target.value })
                   }
@@ -301,6 +329,7 @@ export default function Hotels() {
                   <Input
                     id="location"
                     value={formData.location}
+                    disabled={userRole !== "admin"}
                     onChange={(e) =>
                       setFormData({ ...formData, location: e.target.value })
                     }
@@ -314,6 +343,7 @@ export default function Hotels() {
                     type="number"
                     min="1"
                     max="5"
+                    disabled={userRole !== "admin"}
                     value={formData.star_rating}
                     onChange={(e) =>
                       setFormData({ ...formData, star_rating: e.target.value })
@@ -327,6 +357,7 @@ export default function Hotels() {
                 <Input
                   id="amenities"
                   value={formData.amenities}
+                  disabled={userRole !== "admin"}
                   onChange={(e) =>
                     setFormData({ ...formData, amenities: e.target.value })
                   }
@@ -342,6 +373,7 @@ export default function Hotels() {
                     id="price_per_night"
                     type="number"
                     step="0.01"
+                    disabled={userRole !== "admin"}
                     value={formData.price_per_night}
                     onChange={(e) =>
                       setFormData({
@@ -361,6 +393,7 @@ export default function Hotels() {
                     id="extra_bed_charge"
                     type="number"
                     step="0.01"
+                    disabled={userRole !== "admin"}
                     value={formData.extra_bed_charge}
                     onChange={(e) =>
                       setFormData({
@@ -377,6 +410,7 @@ export default function Hotels() {
                 <Input
                   id="image_url"
                   value={formData.image_url}
+                  disabled={userRole !== "admin"}
                   onChange={(e) =>
                     setFormData({ ...formData, image_url: e.target.value })
                   }
@@ -389,21 +423,23 @@ export default function Hotels() {
                   variant="outline"
                   onClick={handleCloseForm}
                 >
-                  Cancel
+                  {userRole === "admin" ? "Cancel" : "Close"}
                 </Button>
-                <Button
-                  type="submit"
-                  className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
-                  disabled={
-                    createMutation.isPending || updateMutation.isPending
-                  }
-                >
-                  {createMutation.isPending || updateMutation.isPending
-                    ? "Saving..."
-                    : editingId
-                      ? "Update Hotel"
-                      : "Add Hotel"}
-                </Button>
+                {userRole === "admin" && (
+                  <Button
+                    type="submit"
+                    className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600"
+                    disabled={
+                      createMutation.isPending || updateMutation.isPending
+                    }
+                  >
+                    {createMutation.isPending || updateMutation.isPending
+                      ? "Saving..."
+                      : editingId
+                        ? "Update Hotel"
+                        : "Add Hotel"}
+                  </Button>
+                )}
               </div>
             </form>
           </DialogContent>

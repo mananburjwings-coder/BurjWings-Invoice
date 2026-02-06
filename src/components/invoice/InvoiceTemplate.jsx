@@ -8,6 +8,8 @@ export default function InvoiceTemplate({ invoiceData, invoiceNumber }) {
     attractionDates,
     attractionTimes,
     attractionQuantities,
+    selectedSicTransports, // Destructured SIC data
+    sicTransportQuantities, // Destructured SIC quantities
     selectedTransportation,
     transportDates,
     selectedHotels,
@@ -208,6 +210,69 @@ export default function InvoiceTemplate({ invoiceData, invoiceNumber }) {
           </table>
         </div>
       )}
+
+      {/* SIC Transportation Section (NEWLY ADDED) */}
+      {selectedSicTransports &&
+        Object.keys(selectedSicTransports).length > 0 && (
+          <div className="mb-8">
+            <h3 className="font-bold text-gray-800 mb-4 text-lg">
+              SIC Transportation (Seat-in-Coach)
+            </h3>
+            <table className="w-full">
+              <thead className="bg-blue-50">
+                <tr>
+                  <th className="text-left p-3 text-sm font-semibold text-gray-700">
+                    Place Name
+                  </th>
+                  <th className="text-center p-3 text-sm font-semibold text-gray-700">
+                    Adults
+                  </th>
+                  <th className="text-center p-3 text-sm font-semibold text-gray-700">
+                    Children
+                  </th>
+                  <th className="text-right p-3 text-sm font-semibold text-gray-700">
+                    Price Info
+                  </th>
+                  <th className="text-right p-3 text-sm font-semibold text-gray-700">
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(selectedSicTransports).map(([id, item]) => {
+                  const qtys = sicTransportQuantities[id] || {
+                    adults: 0,
+                    children: 0,
+                  };
+                  const adultPrice = parseFloat(item.adult_price) || 0;
+                  const childPrice = parseFloat(item.child_price) || 0;
+                  const adultTotal = adultPrice * (qtys.adults || 0);
+                  const childTotal = childPrice * (qtys.children || 0);
+                  const rowTotal = adultTotal + childTotal;
+
+                  return (
+                    <tr key={id} className="border-b border-gray-200">
+                      <td className="p-3">
+                        <div className="font-semibold">
+                          {item.place_name || "N/A"}
+                        </div>
+                      </td>
+                      <td className="text-center p-3">{qtys.adults}</td>
+                      <td className="text-center p-3">{qtys.children}</td>
+                      <td className="text-right p-3 text-xs text-gray-600">
+                        Ad: {adultPrice.toFixed(2)} / Ch:{" "}
+                        {childPrice.toFixed(2)}
+                      </td>
+                      <td className="text-right p-3 font-semibold">
+                        AED {rowTotal.toFixed(2)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
       {selectedHotels && Object.keys(selectedHotels).length > 0 && (
         <div className="mb-8">

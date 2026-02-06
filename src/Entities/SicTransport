@@ -1,0 +1,31 @@
+{
+  "name": "SicTransport",
+  "type": "object",
+  "properties": {
+    "place_name": {
+      "type": "string",
+      "description": "Name of the SIC transport destination"
+    },
+    "description": {
+      "type": "string",
+      "description": "Description of the place"
+    },
+    "adult_price": {
+      "type": "number",
+      "description": "Price per adult"
+    },
+    "child_price": {
+      "type": "number",
+      "description": "Price per child"
+    },
+    "image_url": {
+      "type": "string",
+      "description": "Image URL for the place"
+    }
+  },
+  "required": [
+    "place_name",
+    "adult_price",
+    "child_price"
+  ]
+}

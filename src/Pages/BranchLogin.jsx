@@ -1,50 +1,87 @@
-import React, { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Eye, EyeOff, Building2, Loader2 } from 'lucide-react'; // Added Loader2
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom'; // Use navigate for smoother routing
+import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Eye, EyeOff, Building2, Loader2 } from "lucide-react"; // Added Loader2
+import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom"; // Use navigate for smoother routing
 
 export default function BranchLogin() {
   const navigate = useNavigate(); // Initialize navigation
-  const [branch, setBranch] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [branch, setBranch] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const allowedCredentials = {
-    'bsparmar1221@gmail.com': ['Manan.1110', 'Burj.1110'],
-    'manangundarniya1110@gmail.com': ['Manan.1110', 'Burj.1110'],
-    'manan.burjwings@gmail.com': ['Manan.1110', 'Burj.1110']
+    "annum.burjwings@gmail.com": ["@BurjWings@#0110"],
+    "richha.burjwings@gmail.com": ["@BurjWings@#0110"],
+    "manan.burjwings@gmail.com": ["@BurjWings@#0110"],
+    "godubaionline01@gmail.com": ["@BurjWings@#0110"],
+    "vikram.burjwings@gmail.com": ["@BurjWings@#0110"],
+    "nikunj.burjwings@gmail.com": ["@BurjWings@#0110"],
+    
   };
 
   const handleLogin = (e) => {
     e.preventDefault();
-    setError('');
+    setError("");
     setLoading(true);
 
     if (!branch || !email || !password) {
-      setError('Please fill in all fields');
+      setError("Please fill in all fields");
       setLoading(false);
       return;
     }
+setTimeout(() => {
+  if (
+    allowedCredentials[email] &&
+    allowedCredentials[email].includes(password)
+  ) {
+    // DETERMINE ROLE
+    // Admin: manangundarniya1110@gmail.com
+    // Viewer: bsparmar1221@gmail.com
+    const userRole =
+      email === "manan.burjwings@gmail.com" 
+        ? "admin"
+        : "viewer";
 
+    // Store session data
+    localStorage.setItem("burjInvoice_loggedIn", "true");
+    localStorage.setItem("burjInvoice_email", email);
+    localStorage.setItem("burjInvoice_branch", branch);
+    localStorage.setItem("burjInvoice_role", userRole); // <-- NEW: Store the role
+
+    navigate("/dashboard");
+  } else {
+    setError("Invalid email or password");
+    setLoading(false);
+  }
+}, 600);
     // Small timeout to simulate network request for better UX
     setTimeout(() => {
-      if (allowedCredentials[email] && allowedCredentials[email].includes(password)) {
+      if (
+        allowedCredentials[email] &&
+        allowedCredentials[email].includes(password)
+      ) {
         // Store session data
-        localStorage.setItem('burjInvoice_loggedIn', 'true');
-        localStorage.setItem('burjInvoice_email', email);
-        localStorage.setItem('burjInvoice_branch', branch);
-        
+        localStorage.setItem("burjInvoice_loggedIn", "true");
+        localStorage.setItem("burjInvoice_email", email);
+        localStorage.setItem("burjInvoice_branch", branch);
+
         // Use SPA navigation instead of hard reload
-        navigate('/dashboard'); 
+        navigate("/dashboard");
       } else {
-        setError('Invalid email or password');
+        setError("Invalid email or password");
         setLoading(false);
       }
     }, 600);
@@ -68,7 +105,9 @@ export default function BranchLogin() {
           >
             <Building2 className="w-8 h-8 text-white" />
           </motion.div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2 font-display">Burj-Invoice</h1>
+          <h1 className="text-3xl font-bold text-slate-900 mb-2 font-display">
+            Burj-Invoice
+          </h1>
           <p className="text-slate-600">Professional Invoicing Solution</p>
         </div>
 
@@ -82,22 +121,28 @@ export default function BranchLogin() {
           <form onSubmit={handleLogin} className="space-y-6">
             {/* Branch Selection */}
             <div className="space-y-2">
-              <Label htmlFor="branch" className="text-slate-700 font-medium">Select Branch</Label>
+              <Label htmlFor="branch" className="text-slate-700 font-medium">
+                Select Branch
+              </Label>
               <Select value={branch} onValueChange={setBranch}>
                 <SelectTrigger className="h-12 border-slate-300 focus:border-blue-500 focus:ring-blue-500 bg-white">
                   <SelectValue placeholder="Choose your branch" />
                 </SelectTrigger>
+                {/* Change values from lowercase to exact Title Case strings */}
+                {/* In your BranchLogin.jsx file, update the SelectItem values */}
                 <SelectContent>
-                  <SelectItem value="surat">Surat Branch</SelectItem>
-                  <SelectItem value="dubai">Dubai Branch</SelectItem>
-                  <SelectItem value="mehsana">Mehsana Branch</SelectItem>
+                  <SelectItem value="Surat Branch">Surat Branch</SelectItem>
+                  <SelectItem value="Dubai Branch">Dubai Branch</SelectItem>
+                  <SelectItem value="Mehsana Branch">Mehsana Branch</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {/* Email Input */}
             <div className="space-y-2">
-              <Label htmlFor="email" className="text-slate-700 font-medium">Email</Label>
+              <Label htmlFor="email" className="text-slate-700 font-medium">
+                Email
+              </Label>
               <Input
                 id="email"
                 type="email"
@@ -110,11 +155,17 @@ export default function BranchLogin() {
 
             {/* Password Input */}
             <div className="space-y-2">
-              <Label htmlFor="password" size="sm" className="text-slate-700 font-medium">Password</Label>
+              <Label
+                htmlFor="password"
+                size="sm"
+                className="text-slate-700 font-medium"
+              >
+                Password
+              </Label>
               <div className="relative">
                 <Input
                   id="password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -125,7 +176,11 @@ export default function BranchLogin() {
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
                 >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  {showPassword ? (
+                    <EyeOff className="w-5 h-5" />
+                  ) : (
+                    <Eye className="w-5 h-5" />
+                  )}
                 </button>
               </div>
             </div>
@@ -134,7 +189,7 @@ export default function BranchLogin() {
             {error && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
+                animate={{ opacity: 1, height: "auto" }}
                 className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"
               >
                 {error}
@@ -153,7 +208,7 @@ export default function BranchLogin() {
                   Logging in...
                 </div>
               ) : (
-                'Login'
+                "Login"
               )}
             </Button>
           </form>

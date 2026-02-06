@@ -1,269 +1,350 @@
-import React, { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { createPageUrl } from '@/utils';
-import { Link } from 'react-router-dom';
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Link, useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 import {
-  FileText,
-  DollarSign,
   TrendingUp,
-  Clock,
-  LogOut,
+  Plus,
+  Trash2,
+  Eye,
+  Pencil,
+  DollarSign,
   Building2,
-  AlertCircle
-} from 'lucide-react';
-import { motion } from 'framer-motion';
+  User,
+  Wallet,
+} from "lucide-react";
+import { isWithinInterval, parseISO, startOfDay, endOfDay } from "date-fns";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function Dashboard() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [userEmail, setUserEmail] = useState('');
-  const [userBranch, setUserBranch] = useState('');
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [dateFilter, setDateFilter] = useState({ fromDate: "", toDate: "" });
+  const [deleteId, setDeleteId] = useState(null);
 
-  useEffect(() => {
-    // Check if user is logged in
-    const isLoggedIn = localStorage.getItem('burjInvoice_loggedIn') === 'true';
-    if (!isLoggedIn) {
-      // Redirect to Home (auth gate) which will send to login
-      window.location.href = createPageUrl('Home');
-      return;
-    }
+  const storedBranch =
+    localStorage.getItem("burjInvoice_branch") || "Main Branch";
+  const userEmail = localStorage.getItem("burjInvoice_email") || "User";
+  const userRole = localStorage.getItem("burjInvoice_role") || "viewer";
 
-    // User is authenticated, allow rendering
-    setIsAuthenticated(true);
-
-    // Get user info
-    const email = localStorage.getItem('burjInvoice_email');
-    const branch = localStorage.getItem('burjInvoice_branch');
-    setUserEmail(email);
-    setUserBranch(branch);
-  }, []);
-
-  // Fetch invoices for the branch
-  const { data: invoices = [], isLoading: loadingInvoices } = useQuery({
-    queryKey: ['invoices', userBranch],
-    queryFn: async () => {
-      if (!userBranch) return [];
-      return await base44.entities.Invoice.filter({ branch: userBranch });
-    },
-    enabled: !!userBranch,
+  const { data: currentUser, isLoading: userLoading } = useQuery({
+    queryKey: ["currentUser"],
+    queryFn: () => base44.auth.me(),
   });
 
-  // Fetch cashbook entries for the branch
-  const { data: cashbookEntries = [], isLoading: loadingCashbook } = useQuery({
-    queryKey: ['cashbook', userBranch],
-    queryFn: async () => {
-      if (!userBranch) return [];
-      return await base44.entities.CashBook.filter({ branch: userBranch });
-    },
-    enabled: !!userBranch,
+  const { data: invoices = [] } = useQuery({
+    queryKey: ["invoices"],
+    queryFn: () => base44.entities.Invoice.list("-created_date"),
   });
 
-  // Calculate dashboard metrics from real database data
-  const totalDue = cashbookEntries.reduce((sum, entry) => {
-    return sum + (parseFloat(entry.amount_due) || 0);
-  }, 0);
+  const deleteInvoiceMutation = useMutation({
+    mutationFn: (id) => {
+      if (userRole !== "admin") return;
+      return base44.entities.Invoice.delete(id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      setDeleteId(null);
+    },
+  });
 
-  const totalPaid = cashbookEntries.reduce((sum, entry) => {
-    return sum + (parseFloat(entry.amount_received) || 0);
-  }, 0);
-
-  const totalInvoices = invoices.length;
-
-  // Recent invoices (last 30 days)
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const recentInvoices = invoices.filter(invoice => {
-    const createdDate = new Date(invoice.created_date);
-    return createdDate >= thirtyDaysAgo;
-  }).length;
-
-  const isLoading = loadingInvoices || loadingCashbook;
-
-  const handleLogout = () => {
-    // Clear all auth data
-    localStorage.removeItem('burjInvoice_loggedIn');
-    localStorage.removeItem('burjInvoice_email');
-    localStorage.removeItem('burjInvoice_branch');
-    // Redirect to Home (auth gate) which will send to login
-    window.location.href = createPageUrl('Home');
+  const getBranchProfitSharePercentage = (branchName) => {
+    const b = branchName?.toLowerCase() || "";
+    if (b.includes("surat")) return 0.49;
+    if (b.includes("up")) return 0.8;
+    if (b.includes("dubai")) return 1.0;
+    return 0.5;
   };
 
-  const getBranchName = (branch) => {
-    const branches = {
-      surat: 'Surat Branch',
-      dubai: 'Dubai Branch',
-      mehsana: 'Mehsana Branch'
-    };
-    return branches[branch] || branch;
-  };
+  const activeBranch = storedBranch || currentUser?.branch || "Main Branch";
 
-  const stats = [
-    {
-      title: 'Total Due',
-      value: isLoading ? '...' : `$${totalDue.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-      icon: AlertCircle,
-      color: 'from-red-500 to-red-600',
-      bgColor: 'bg-red-50',
-      textColor: 'text-red-700',
-      description: 'Outstanding payments'
-    },
-    {
-      title: 'Total Paid',
-      value: isLoading ? '...' : `$${totalPaid.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-      icon: DollarSign,
-      color: 'from-green-500 to-green-600',
-      bgColor: 'bg-green-50',
-      textColor: 'text-green-700',
-      description: 'Completed payments'
-    },
-    {
-      title: 'Total Invoices',
-      value: isLoading ? '...' : totalInvoices,
-      icon: FileText,
-      color: 'from-blue-500 to-blue-600',
-      bgColor: 'bg-blue-50',
-      textColor: 'text-blue-700',
-      description: 'All time invoices'
-    },
-    {
-      title: 'Recent Invoices',
-      value: isLoading ? '...' : recentInvoices,
-      icon: Clock,
-      color: 'from-purple-500 to-purple-600',
-      bgColor: 'bg-purple-50',
-      textColor: 'text-purple-700',
-      description: 'Last 30 days'
-    }
-  ];
+  const branchFilteredInvoices = invoices.filter((inv) => {
+    const invBranch = (inv.branch || "").toLowerCase();
+    const selected = activeBranch.toLowerCase();
+    return invBranch.includes(selected) || selected.includes(invBranch);
+  });
 
-  // Prevent any rendering until authentication is verified
-  if (!isAuthenticated) {
-    return null;
+  let filteredInvoices = branchFilteredInvoices;
+
+  if (dateFilter.fromDate && dateFilter.toDate) {
+    const start = startOfDay(parseISO(dateFilter.fromDate));
+    const end = endOfDay(parseISO(dateFilter.toDate));
+
+    filteredInvoices = branchFilteredInvoices.filter((inv) => {
+      if (!inv.created_date) return false;
+      try {
+        const createdDate = parseISO(inv.created_date);
+        if (isNaN(createdDate.getTime())) return false;
+        return isWithinInterval(createdDate, { start, end });
+      } catch (e) {
+        return false;
+      }
+    });
   }
 
+  const totalCost = filteredInvoices.reduce(
+    (sum, inv) => sum + (parseFloat(inv.total_amount) || 0),
+    0,
+  );
+  const totalProfit = filteredInvoices.reduce(
+    (sum, inv) => sum + (parseFloat(inv.profit_amount) || 0),
+    0,
+  );
+  const totalRevenue = totalCost + totalProfit;
+  const profitSharePercentage = getBranchProfitSharePercentage(activeBranch);
+  const profitShareAmount = totalProfit * profitSharePercentage;
+
+  if (userLoading)
+    return (
+      <div className="p-12 text-center text-gray-500 font-medium">
+        Loading Dashboard...
+      </div>
+    );
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100">
-      {/* Header */}
-      <div className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center justify-center w-12 h-12 bg-gradient-to-br from-blue-900 to-blue-700 rounded-xl shadow-lg">
-                <Building2 className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-slate-900">Burj-Invoice</h1>
-                <p className="text-sm text-slate-600">{getBranchName(userBranch)}</p>
-              </div>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm text-slate-600">Logged in as</p>
-                <p className="text-sm font-medium text-slate-900">{userEmail}</p>
-              </div>
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="border-slate-300 hover:bg-slate-100"
-              >
-                <LogOut className="w-4 h-4 mr-2" />
-                Logout
-              </Button>
+    <div className="p-6 md:p-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+          <div>
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900">
+              Dashboard
+            </h1>
+            <div className="flex flex-col gap-1 mt-2">
+              <p className="flex items-center gap-2 text-blue-600 font-bold uppercase tracking-widest">
+                <Building2 className="w-4 h-4" /> {activeBranch}
+              </p>
+              <p className="flex items-center gap-2 text-gray-500 text-sm">
+                <User className="w-4 h-4" /> {userEmail} ({userRole})
+              </p>
             </div>
           </div>
+          <Link to={createPageUrl("CreateInvoice")}>
+            <Button className="bg-blue-600 hover:bg-blue-700 shadow-lg px-6">
+              <Plus className="w-5 h-5 mr-2" /> New Booking
+            </Button>
+          </Link>
         </div>
-      </div>
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Welcome Section */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <h2 className="text-3xl font-bold text-slate-900 mb-2">
-            Welcome back! 👋
-          </h2>
-          <p className="text-slate-600">
-            Here's what's happening with your invoices today.
-          </p>
-        </motion.div>
-
-        {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {stats.map((stat, index) => (
-            <motion.div
-              key={stat.title}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-            >
-              <Card className="border-slate-200 shadow-lg hover:shadow-xl transition-all duration-300 bg-white">
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className={`p-3 rounded-xl ${stat.bgColor}`}>
-                      <stat.icon className={`w-6 h-6 ${stat.textColor}`} />
-                    </div>
-                  </div>
-                  <h3 className="text-sm font-medium text-slate-600 mb-1">
-                    {stat.title}
-                  </h3>
-                  <p className="text-3xl font-bold text-slate-900 mb-2">
-                    {stat.value}
-                  </p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-500">{stat.description}</span>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-        >
-          <Card className="border-slate-200 shadow-lg bg-white">
-            <CardHeader>
-              <CardTitle className="text-xl text-slate-900">Quick Actions</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Link to={createPageUrl('CreateInvoice')}>
-                  <Button className="w-full h-auto py-4 bg-gradient-to-r from-blue-900 to-blue-700 hover:from-blue-800 hover:to-blue-600 text-white flex flex-col items-center space-y-2">
-                    <FileText className="w-6 h-6" />
-                    <span>Create Invoice</span>
-                  </Button>
-                </Link>
-                <Link to={createPageUrl('CashBook')}>
-                  <Button variant="outline" className="w-full h-auto py-4 border-slate-300 hover:bg-slate-50 flex flex-col items-center space-y-2">
-                    <DollarSign className="w-6 h-6" />
-                    <span>Record Payment</span>
-                  </Button>
-                </Link>
-                <Link to={createPageUrl('ProfitBook')}>
-                  <Button variant="outline" className="w-full h-auto py-4 border-slate-300 hover:bg-slate-50 flex flex-col items-center space-y-2">
-                    <TrendingUp className="w-6 h-6" />
-                    <span>View Reports</span>
-                  </Button>
-                </Link>
-                <Link to={createPageUrl('ReceiptBook')}>
-                  <Button variant="outline" className="w-full h-auto py-4 border-slate-300 hover:bg-slate-50 flex flex-col items-center space-y-2">
-                    <FileText className="w-6 h-6" />
-                    <span>All Invoices</span>
-                  </Button>
-                </Link>
+          <Card className="bg-orange-500 text-white border-none shadow-xl">
+            <CardContent className="pt-6">
+              <div className="flex justify-between items-center opacity-80 mb-2 font-medium">
+                Total Revenue <Wallet className="w-4 h-4" />
+              </div>
+              <div className="text-2xl font-bold">
+                AED {totalRevenue.toFixed(2)}
               </div>
             </CardContent>
           </Card>
-        </motion.div>
+          <Card className="bg-blue-600 text-white border-none shadow-xl">
+            <CardContent className="pt-6">
+              <div className="flex justify-between items-center opacity-80 mb-2 font-medium">
+                Total Cost <DollarSign className="w-4 h-4" />
+              </div>
+              <div className="text-2xl font-bold">
+                AED {totalCost.toFixed(2)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-emerald-600 text-white border-none shadow-xl">
+            <CardContent className="pt-6">
+              <div className="flex justify-between items-center opacity-80 mb-2 font-medium">
+                Total Profit <TrendingUp className="w-4 h-4" />
+              </div>
+              <div className="text-2xl font-bold">
+                AED {totalProfit.toFixed(2)}
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-purple-600 text-white border-none shadow-xl">
+            <CardContent className="pt-6">
+              <div className="flex justify-between items-center opacity-80 mb-2 font-medium">
+                Your Share ({Math.round(profitSharePercentage * 100)}%){" "}
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              <div className="text-2xl font-bold">
+                AED {profitShareAmount.toFixed(2)}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="shadow-xl border-slate-200 overflow-hidden">
+          <CardHeader className="flex flex-col md:flex-row justify-between items-center gap-4 border-b bg-slate-50/50 p-6">
+            <CardTitle className="text-lg font-bold text-slate-800">
+              All Bookings
+            </CardTitle>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="fromDate"
+                  className="text-xs font-bold text-slate-500 uppercase"
+                >
+                  From:
+                </label>
+                <Input
+                  id="fromDate"
+                  type="date"
+                  className="w-40 h-10 border-slate-300 bg-white"
+                  value={dateFilter.fromDate}
+                  onChange={(e) =>
+                    setDateFilter({ ...dateFilter, fromDate: e.target.value })
+                  }
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="toDate"
+                  className="text-xs font-bold text-slate-500 uppercase"
+                >
+                  To:
+                </label>
+                <Input
+                  id="toDate"
+                  type="date"
+                  className="w-40 h-10 border-slate-300 bg-white"
+                  value={dateFilter.toDate}
+                  onChange={(e) =>
+                    setDateFilter({ ...dateFilter, toDate: e.target.value })
+                  }
+                />
+              </div>
+              {(dateFilter.fromDate || dateFilter.toDate) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-blue-600 h-10"
+                  onClick={() => setDateFilter({ fromDate: "", toDate: "" })}
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-100 text-slate-500 font-bold uppercase text-[11px] tracking-wider">
+                  <tr>
+                    <th className="p-4 text-left">Invoice #</th>
+                    <th className="p-4 text-left">Customer</th>
+                    <th className="p-4 text-right">Amount</th>
+                    <th className="p-4 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredInvoices.map((inv) => (
+                    <tr
+                      key={inv.id}
+                      className="hover:bg-slate-50/80 transition-colors"
+                    >
+                      <td className="p-4 font-mono font-medium text-slate-600">
+                        {inv.invoice_number || "---"}
+                      </td>
+                      <td className="p-4">
+                        <div className="font-bold text-slate-900">
+                          {inv.customer_name}
+                        </div>
+                        <div className="text-xs text-slate-500 font-medium">
+                          {inv.customer_phone}
+                        </div>
+                      </td>
+                      <td className="p-4 text-right font-bold text-slate-900">
+                        AED {parseFloat(inv.total_amount || 0).toFixed(2)}
+                      </td>
+                      <td className="p-4">
+                        <div className="flex justify-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-9 w-9 p-0 border-slate-200"
+                            onClick={() =>
+                              navigate(
+                                createPageUrl("ViewInvoice") + `?id=${inv.id}`,
+                              )
+                            }
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+
+                          {/* વ્યુઅર માટે એડિટ બટન હાઈડ કર્યું */}
+                          {userRole === "admin" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-9 w-9 p-0 text-blue-600 border-blue-100 hover:bg-blue-50"
+                              onClick={() =>
+                                navigate(
+                                  createPageUrl("EditInvoice") +
+                                    `?id=${inv.id}`,
+                                )
+                              }
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                          )}
+
+                          {userRole === "admin" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-9 w-9 p-0 text-red-500 border-red-100 hover:bg-red-50"
+                              onClick={() => setDeleteId(inv.id)}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filteredInvoices.length === 0 && (
+                <div className="p-16 text-center text-slate-400 font-medium">
+                  No bookings found.
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
+
+      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl">
+              Delete Invoice?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-500">
+              This will permanently delete invoice data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteInvoiceMutation.mutate(deleteId)}
+              className="bg-red-600"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
