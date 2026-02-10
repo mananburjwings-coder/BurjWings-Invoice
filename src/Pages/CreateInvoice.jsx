@@ -92,6 +92,7 @@ export default function CreateInvoice() {
     children: 0,
   });
 
+  const [sicTransportDates, setSicTransportDates] = useState({});
   const [selectedAttractions, setSelectedAttractions] = useState({});
   const [attractionDates, setAttractionDates] = useState({});
   const [attractionTimes, setAttractionTimes] = useState({});
@@ -151,24 +152,23 @@ export default function CreateInvoice() {
     },
   });
 
-  const toggleSicTransport = (sicTransport) => {
+  const toggleSicTransport = (transport) => {
     setSelectedSicTransports((prev) => {
       const newSelection = { ...prev };
-      if (newSelection[sicTransport.id]) {
-        delete newSelection[sicTransport.id];
-        setSicTransportQuantities((prevQtys) => {
-          const newQtys = { ...prevQtys };
-          delete newQtys[sicTransport.id];
-          return newQtys;
+      if (newSelection[transport.id]) {
+        delete newSelection[transport.id];
+        // Clear the date when deselected
+        setSicTransportDates((prevDates) => {
+          const newDates = { ...prevDates };
+          delete newDates[transport.id];
+          return newDates;
         });
       } else {
-        newSelection[sicTransport.id] = sicTransport;
-        setSicTransportQuantities((prevQtys) => ({
-          ...prevQtys,
-          [sicTransport.id]: {
-            adults: customerInfo.number_of_adults || 1,
-            children: customerInfo.number_of_children || 0,
-          },
+        newSelection[transport.id] = transport;
+        // Optionally initialize with start tour date
+        setSicTransportDates((prevDates) => ({
+          ...prevDates,
+          [transport.id]: customerInfo.start_tour_date || "",
         }));
       }
       return newSelection;
@@ -454,7 +454,7 @@ export default function CreateInvoice() {
       const nameSuffix = customerInfo.customer_name
         ? `-${customerInfo.customer_name.replace(/\s+/g, "-")}`
         : "";
-      const invoiceNumber = `INV-${Date.now()}${nameSuffix}`;
+      const invoiceNumber = `PO-${Date.now()}${nameSuffix}`;
 
       const invoiceData = {
         invoice_number: invoiceNumber,
@@ -502,6 +502,7 @@ export default function CreateInvoice() {
           child_price: parseFloat(transport?.child_price) || 0,
           adult_quantity: parseInt(sicTransportQuantities[id]?.adults) || 0,
           child_quantity: parseInt(sicTransportQuantities[id]?.children) || 0,
+          booking_date: sicTransportDates[id] || null,
         })),
         selected_transportation: Object.entries(
           selectedTransportation || {},
@@ -1280,6 +1281,80 @@ export default function CreateInvoice() {
                                   }
                                 />
                               </div>
+                              {/* Inside the SIC Transport mapping in CreateInvoice.jsx */}
+                              {selectedSicTransports[transport.id] && (
+                                <div className="mt-3 ml-7 space-y-3">
+                                  <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                      <Label className="text-sm">Adults</Label>
+                                      <Input
+                                        type="number"
+                                        min="0"
+                                        value={
+                                          sicTransportQuantities[transport.id]
+                                            ?.adults || 0
+                                        }
+                                        onChange={(e) =>
+                                          setSicTransportQuantities((prev) => ({
+                                            ...prev,
+                                            [transport.id]: {
+                                              ...prev[transport.id],
+                                              adults:
+                                                parseInt(e.target.value) || 0,
+                                            },
+                                          }))
+                                        }
+                                      />
+                                    </div>
+                                    <div>
+                                      <Label className="text-sm">
+                                        Children
+                                      </Label>
+                                      <Input
+                                        type="number"
+                                        min="0"
+                                        value={
+                                          sicTransportQuantities[transport.id]
+                                            ?.children || 0
+                                        }
+                                        onChange={(e) =>
+                                          setSicTransportQuantities((prev) => ({
+                                            ...prev,
+                                            [transport.id]: {
+                                              ...prev[transport.id],
+                                              children:
+                                                parseInt(e.target.value) || 0,
+                                            },
+                                          }))
+                                        }
+                                      />
+                                    </div>
+                                  </div>
+
+                                  {/* Clean Date Input Row */}
+                                  <div className="max-w-[200px]">
+                                    <Label className="text-sm flex items-center gap-2">
+                                      <Calendar className="w-4 h-4" /> Service
+                                      Date
+                                    </Label>
+                                    <Input
+                                      type="date"
+                                      value={
+                                        sicTransportDates[transport.id] || ""
+                                      }
+                                      onChange={(e) =>
+                                        setSicTransportDates({
+                                          ...sicTransportDates,
+                                          [transport.id]: e.target.value,
+                                        })
+                                      }
+                                      min={getMinMaxDates().min}
+                                      max={getMinMaxDates().max}
+                                      className="h-9 mt-1"
+                                    />
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>

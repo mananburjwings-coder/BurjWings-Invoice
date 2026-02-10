@@ -93,8 +93,11 @@ export default function ViewInvoice() {
 
   const selectedSicTransports = {};
   const sicTransportQuantities = {};
+  const sicTransportDates = {};
   (invoice.selected_sic_transports || []).forEach((sic) => {
     selectedSicTransports[sic.id] = sic;
+    // 2. Extract the date from the saved invoice data
+    sicTransportDates[sic.id] = sic.booking_date || "";
     sicTransportQuantities[sic.id] = {
       adults: sic.adult_quantity || 0,
       children: sic.child_quantity || 0,
@@ -163,6 +166,7 @@ export default function ViewInvoice() {
             attractionQuantities,
             selectedSicTransports,
             sicTransportQuantities,
+            sicTransportDates, // 3. Add this line here
             selectedTransportation,
             transportDates,
             selectedHotels,

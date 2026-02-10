@@ -96,6 +96,7 @@ export default function EditInvoice() {
   const [attractionQuantities, setAttractionQuantities] = useState({});
   const [selectedSicTransports, setSelectedSicTransports] = useState({});
   const [sicTransportQuantities, setSicTransportQuantities] = useState({});
+  const [sicTransportDates, setSicTransportDates] = useState({});
   const [selectedTransportation, setSelectedTransportation] = useState({});
   const [transportDates, setTransportDates] = useState({});
   const [transportSeaters, setTransportSeaters] = useState({});
@@ -150,7 +151,13 @@ export default function EditInvoice() {
     enabled: !!invoiceId,
   });
 
-  // Effect to map Invoice Data to local states once master data is ready
+  // Helper for date restrictions
+  const getMinMaxDates = () => ({
+    min: customerInfo.start_tour_date || "",
+    max: customerInfo.end_tour_date || "",
+  });
+
+  // Load existing data
   useEffect(() => {
     if (invoice && !loaded && masterAttractions.length > 0) {
       setCustomerInfo({
@@ -179,7 +186,6 @@ export default function EditInvoice() {
         });
       }
 
-      // Map Attractions - Matching by name to find master record
       const attrs = {};
       const attrD = {};
       const attrT = {};
@@ -197,9 +203,9 @@ export default function EditInvoice() {
       setAttractionTimes(attrT);
       setAttractionQuantities(attrQ);
 
-      // Map SIC
       const sics = {};
       const sicQ = {};
+      const sicD = {};
       (invoice.selected_sic_transports || []).forEach((s) => {
         const master = masterSicTransports.find(
           (ms) => ms.place_name === s.place_name,
@@ -207,11 +213,12 @@ export default function EditInvoice() {
         const id = master ? master.id : s.id || s.place_name;
         sics[id] = master || s;
         sicQ[id] = { adults: s.adult_quantity, children: s.child_quantity };
+        sicD[id] = s.booking_date || "";
       });
       setSelectedSicTransports(sics);
       setSicTransportQuantities(sicQ);
+      setSicTransportDates(sicD);
 
-      // Map Transportation
       const trans = {};
       const transD = {};
       const transS = {};
@@ -226,7 +233,6 @@ export default function EditInvoice() {
       setTransportDates(transD);
       setTransportSeaters(transS);
 
-      // Map Hotels
       const htls = {};
       const htlD = {};
       const htlR = {};
@@ -263,10 +269,8 @@ export default function EditInvoice() {
       setSuccess("Invoice updated successfully!");
       setTimeout(() => navigate(createPageUrl("Dashboard")), 2000);
     },
-    onError: (error) => {
-      console.error("Update error detail:", error);
-      setSuccess(`Error: ${error?.message || "Failed to update."}`);
-    },
+    onError: (error) =>
+      setSuccess(`Error: ${error?.message || "Failed to update."}`),
   });
 
   const toggleAttraction = (attraction) => {
@@ -327,8 +331,12 @@ export default function EditInvoice() {
     const id = sic.id;
     setSelectedSicTransports((prev) => {
       const next = { ...prev };
-      if (next[id]) delete next[id];
-      else {
+      if (next[id]) {
+        delete next[id];
+        const newDates = { ...sicTransportDates };
+        delete newDates[id];
+        setSicTransportDates(newDates);
+      } else {
         next[id] = sic;
         setSicTransportQuantities((p) => ({
           ...p,
@@ -336,6 +344,10 @@ export default function EditInvoice() {
             adults: customerInfo.number_of_adults,
             children: customerInfo.number_of_children,
           },
+        }));
+        setSicTransportDates((p) => ({
+          ...p,
+          [id]: customerInfo.start_tour_date || "",
         }));
       }
       return next;
@@ -429,6 +441,7 @@ export default function EditInvoice() {
             child_price: parseFloat(s.child_price) || 0,
             adult_quantity: parseInt(sicTransportQuantities[id]?.adults) || 0,
             child_quantity: parseInt(sicTransportQuantities[id]?.children) || 0,
+            booking_date: sicTransportDates[id] || null,
           }),
         ),
         selected_hotels: Object.entries(selectedHotels).map(([id, h]) => ({
@@ -564,68 +577,7 @@ export default function EditInvoice() {
               </CardContent>
             </Card>
 
-            <Card id="visa-section">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Globe className="w-5 h-5 text-blue-500" /> Visa Services
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {visas.map((v) => (
-                  <div
-                    key={v.id}
-                    onClick={() =>
-                      isAdmin &&
-                      setSelectedVisa(selectedVisa?.id === v.id ? null : v)
-                    }
-                    className={`p-4 border-2 rounded-xl cursor-pointer ${selectedVisa?.id === v.id ? "border-blue-500 bg-blue-50" : "border-gray-100"}`}
-                  >
-                    <div className="flex justify-between font-semibold">
-                      <span>
-                        {v.country} - {v.duration}
-                      </span>
-                      <span>AED {v.adult_price}</span>
-                    </div>
-                    {selectedVisa?.id === v.id && (
-                      <div
-                        className="mt-4 grid grid-cols-2 gap-4"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div>
-                          <Label>Adults</Label>
-                          <Input
-                            disabled={!isAdmin}
-                            type="number"
-                            value={visaQuantities.adults}
-                            onChange={(e) =>
-                              setVisaQuantities({
-                                ...visaQuantities,
-                                adults: parseInt(e.target.value) || 0,
-                              })
-                            }
-                          />
-                        </div>
-                        <div>
-                          <Label>Children</Label>
-                          <Input
-                            disabled={!isAdmin}
-                            type="number"
-                            value={visaQuantities.children}
-                            onChange={(e) =>
-                              setVisaQuantities({
-                                ...visaQuantities,
-                                children: parseInt(e.target.value) || 0,
-                              })
-                            }
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-
+            {/* Attractions */}
             <Card id="attraction-section">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -674,6 +626,8 @@ export default function EditInvoice() {
                             <Input
                               disabled={!isAdmin}
                               type="date"
+                              min={getMinMaxDates().min}
+                              max={getMinMaxDates().max}
                               value={attractionDates[attr.id] || ""}
                               onChange={(e) =>
                                 setAttractionDates({
@@ -735,6 +689,192 @@ export default function EditInvoice() {
               </CardContent>
             </Card>
 
+            {/* SIC Section with Date Disable Logic */}
+            <Card id="sic-section">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Navigation className="w-5 h-5 text-blue-500" /> SIC Transport
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {masterSicTransports.map((s) => (
+                  <div
+                    key={s.id}
+                    className={`p-4 border-2 rounded-xl ${selectedSicTransports[s.id] ? "border-blue-500 bg-blue-50" : "border-gray-100"}`}
+                  >
+                    <div
+                      className="flex items-center gap-3 cursor-pointer"
+                      onClick={() => toggleSicTransport(s)}
+                    >
+                      <Checkbox
+                        disabled={!isAdmin}
+                        checked={!!selectedSicTransports[s.id]}
+                        onCheckedChange={() => toggleSicTransport(s)}
+                      />
+                      <div className="flex-1 font-semibold">{s.place_name}</div>
+                    </div>
+                    {selectedSicTransports[s.id] && (
+                      <div
+                        className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 ml-7"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div>
+                          <Label>Service Date</Label>
+                          <Input
+                            type="date"
+                            disabled={
+                              !isAdmin ||
+                              !customerInfo.start_tour_date ||
+                              !customerInfo.end_tour_date
+                            }
+                            min={getMinMaxDates().min}
+                            max={getMinMaxDates().max}
+                            value={sicTransportDates[s.id] || ""}
+                            onChange={(e) =>
+                              setSicTransportDates({
+                                ...sicTransportDates,
+                                [s.id]: e.target.value,
+                              })
+                            }
+                          />
+                          {!customerInfo.start_tour_date && (
+                            <p className="text-[10px] text-amber-600 mt-1">
+                              Set tour dates first
+                            </p>
+                          )}
+                        </div>
+                        <div>
+                          <Label>Adults</Label>
+                          <Input
+                            disabled={!isAdmin}
+                            type="number"
+                            value={sicTransportQuantities[s.id]?.adults || 0}
+                            onChange={(e) =>
+                              setSicTransportQuantities({
+                                ...sicTransportQuantities,
+                                [s.id]: {
+                                  ...sicTransportQuantities[s.id],
+                                  adults: e.target.value,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <Label>Children</Label>
+                          <Input
+                            disabled={!isAdmin}
+                            type="number"
+                            value={sicTransportQuantities[s.id]?.children || 0}
+                            onChange={(e) =>
+                              setSicTransportQuantities({
+                                ...sicTransportQuantities,
+                                [s.id]: {
+                                  ...sicTransportQuantities[s.id],
+                                  children: e.target.value,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* Hotels */}
+            <Card id="hotel-section">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Hotel className="w-5 h-5 text-blue-500" /> Hotels
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {masterHotels.map((h) => (
+                  <div
+                    key={h.id}
+                    className={`p-4 border-2 rounded-xl ${selectedHotels[h.id] ? "border-blue-500 bg-blue-50" : "border-gray-100"}`}
+                  >
+                    <div
+                      className="flex items-center gap-3 cursor-pointer"
+                      onClick={() => toggleHotel(h)}
+                    >
+                      <Checkbox
+                        disabled={!isAdmin}
+                        checked={!!selectedHotels[h.id]}
+                        onCheckedChange={() => toggleHotel(h)}
+                      />
+                      <div className="flex-1 font-semibold">{h.name}</div>
+                    </div>
+                    {selectedHotels[h.id] && (
+                      <div
+                        className="mt-4 grid md:grid-cols-3 gap-4 ml-7"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div>
+                          <Label>Check-in</Label>
+                          <Input
+                            disabled={!isAdmin}
+                            type="date"
+                            min={getMinMaxDates().min}
+                            max={getMinMaxDates().max}
+                            value={hotelDates[h.id]?.check_in || ""}
+                            onChange={(e) =>
+                              setHotelDates({
+                                ...hotelDates,
+                                [h.id]: {
+                                  ...hotelDates[h.id],
+                                  check_in: e.target.value,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <Label>Check-out</Label>
+                          <Input
+                            disabled={!isAdmin}
+                            type="date"
+                            min={
+                              hotelDates[h.id]?.check_in || getMinMaxDates().min
+                            }
+                            max={getMinMaxDates().max}
+                            value={hotelDates[h.id]?.check_out || ""}
+                            onChange={(e) =>
+                              setHotelDates({
+                                ...hotelDates,
+                                [h.id]: {
+                                  ...hotelDates[h.id],
+                                  check_out: e.target.value,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <Label>Rooms</Label>
+                          <Input
+                            disabled={!isAdmin}
+                            type="number"
+                            value={hotelRooms[h.id] || 1}
+                            onChange={(e) =>
+                              setHotelRooms({
+                                ...hotelRooms,
+                                [h.id]: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* Transportation */}
             <Card id="transport-section">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -782,6 +922,8 @@ export default function EditInvoice() {
                         <div key={idx} className="flex gap-2">
                           <Input
                             type="date"
+                            min={getMinMaxDates().min}
+                            max={getMinMaxDates().max}
                             value={date}
                             onChange={(e) => {
                               const newD = [...transportDates[id]];
@@ -812,185 +954,6 @@ export default function EditInvoice() {
                         </div>
                       ))}
                     </div>
-                    <div>
-                      <Label>Seater</Label>
-                      <Select
-                        disabled={!isAdmin}
-                        value={transportSeaters[id]?.toString()}
-                        onValueChange={(val) =>
-                          setTransportSeaters({
-                            ...transportSeaters,
-                            [id]: parseInt(val),
-                          })
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {t.seater_options?.map((opt) => (
-                            <SelectItem
-                              key={opt.seater}
-                              value={opt.seater.toString()}
-                            >
-                              {opt.seater} Seater
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            <Card id="sic-section">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Navigation className="w-5 h-5 text-blue-500" /> SIC Transport
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {masterSicTransports.map((s) => (
-                  <div
-                    key={s.id}
-                    className={`p-4 border-2 rounded-xl ${selectedSicTransports[s.id] ? "border-blue-500 bg-blue-50" : "border-gray-100"}`}
-                  >
-                    <div
-                      className="flex items-center gap-3 cursor-pointer"
-                      onClick={() => toggleSicTransport(s)}
-                    >
-                      <Checkbox
-                        disabled={!isAdmin}
-                        checked={!!selectedSicTransports[s.id]}
-                        onCheckedChange={() => toggleSicTransport(s)}
-                      />
-                      <div className="flex-1 font-semibold">{s.place_name}</div>
-                    </div>
-                    {selectedSicTransports[s.id] && (
-                      <div
-                        className="mt-4 grid grid-cols-2 gap-4 ml-7"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div>
-                          <Label>Adults</Label>
-                          <Input
-                            disabled={!isAdmin}
-                            type="number"
-                            value={sicTransportQuantities[s.id]?.adults || 0}
-                            onChange={(e) =>
-                              setSicTransportQuantities({
-                                ...sicTransportQuantities,
-                                [s.id]: {
-                                  ...sicTransportQuantities[s.id],
-                                  adults: e.target.value,
-                                },
-                              })
-                            }
-                          />
-                        </div>
-                        <div>
-                          <Label>Children</Label>
-                          <Input
-                            disabled={!isAdmin}
-                            type="number"
-                            value={sicTransportQuantities[s.id]?.children || 0}
-                            onChange={(e) =>
-                              setSicTransportQuantities({
-                                ...sicTransportQuantities,
-                                [s.id]: {
-                                  ...sicTransportQuantities[s.id],
-                                  children: e.target.value,
-                                },
-                              })
-                            }
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            <Card id="hotel-section">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Hotel className="w-5 h-5 text-blue-500" /> Hotels
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {masterHotels.map((h) => (
-                  <div
-                    key={h.id}
-                    className={`p-4 border-2 rounded-xl ${selectedHotels[h.id] ? "border-blue-500 bg-blue-50" : "border-gray-100"}`}
-                  >
-                    <div
-                      className="flex items-center gap-3 cursor-pointer"
-                      onClick={() => toggleHotel(h)}
-                    >
-                      <Checkbox
-                        disabled={!isAdmin}
-                        checked={!!selectedHotels[h.id]}
-                        onCheckedChange={() => toggleHotel(h)}
-                      />
-                      <div className="flex-1 font-semibold">{h.name}</div>
-                    </div>
-                    {selectedHotels[h.id] && (
-                      <div
-                        className="mt-4 grid md:grid-cols-2 gap-4 ml-7"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div>
-                          <Label>Check-in</Label>
-                          <Input
-                            disabled={!isAdmin}
-                            type="date"
-                            value={hotelDates[h.id]?.check_in || ""}
-                            onChange={(e) =>
-                              setHotelDates({
-                                ...hotelDates,
-                                [h.id]: {
-                                  ...hotelDates[h.id],
-                                  check_in: e.target.value,
-                                },
-                              })
-                            }
-                          />
-                        </div>
-                        <div>
-                          <Label>Check-out</Label>
-                          <Input
-                            disabled={!isAdmin}
-                            type="date"
-                            value={hotelDates[h.id]?.check_out || ""}
-                            onChange={(e) =>
-                              setHotelDates({
-                                ...hotelDates,
-                                [h.id]: {
-                                  ...hotelDates[h.id],
-                                  check_out: e.target.value,
-                                },
-                              })
-                            }
-                          />
-                        </div>
-                        <div>
-                          <Label>Rooms</Label>
-                          <Input
-                            disabled={!isAdmin}
-                            type="number"
-                            value={hotelRooms[h.id] || 1}
-                            onChange={(e) =>
-                              setHotelRooms({
-                                ...hotelRooms,
-                                [h.id]: e.target.value,
-                              })
-                            }
-                          />
-                        </div>
-                      </div>
-                    )}
                   </div>
                 ))}
               </CardContent>
@@ -1040,6 +1003,7 @@ export default function EditInvoice() {
         </div>
       </div>
 
+      {/* Navigation Shortcuts */}
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 w-full max-w-fit">
         <div className="bg-white/90 backdrop-blur-md shadow-xl rounded-full px-6 py-3 border flex items-center gap-4 overflow-x-auto no-scrollbar">
           <Button
@@ -1048,7 +1012,7 @@ export default function EditInvoice() {
             onClick={() =>
               document
                 .getElementById("attraction-section")
-                ?.scrollIntoView({ behavior: "smooth" })
+                .scrollIntoView({ behavior: "smooth" })
             }
           >
             <MapPin className="w-4 h-4 mr-1 text-blue-500" /> Attr
@@ -1059,7 +1023,7 @@ export default function EditInvoice() {
             onClick={() =>
               document
                 .getElementById("hotel-section")
-                ?.scrollIntoView({ behavior: "smooth" })
+                .scrollIntoView({ behavior: "smooth" })
             }
           >
             <Hotel className="w-4 h-4 mr-1 text-blue-500" /> Hotel
@@ -1070,7 +1034,7 @@ export default function EditInvoice() {
             onClick={() =>
               document
                 .getElementById("transport-section")
-                ?.scrollIntoView({ behavior: "smooth" })
+                .scrollIntoView({ behavior: "smooth" })
             }
           >
             <Bus className="w-4 h-4 mr-1 text-blue-500" /> Transport
@@ -1081,7 +1045,7 @@ export default function EditInvoice() {
             onClick={() =>
               document
                 .getElementById("sic-section")
-                ?.scrollIntoView({ behavior: "smooth" })
+                .scrollIntoView({ behavior: "smooth" })
             }
           >
             <Navigation className="w-4 h-4 mr-1 text-blue-500" /> SIC
@@ -1092,7 +1056,7 @@ export default function EditInvoice() {
             onClick={() =>
               document
                 .getElementById("visa-section")
-                ?.scrollIntoView({ behavior: "smooth" })
+                .scrollIntoView({ behavior: "smooth" })
             }
           >
             <Globe className="w-4 h-4 mr-1 text-blue-500" /> Visa

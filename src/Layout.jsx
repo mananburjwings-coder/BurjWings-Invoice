@@ -71,7 +71,7 @@ export default function Layout() {
           </div>
           <div className="overflow-hidden">
             <h1 className="font-bold text-white text-lg leading-tight truncate">
-              Burj Invoice
+              Purchase order
             </h1>
             <div className="flex items-center gap-1.5 mt-0.5">
               <p className="text-[10px] text-blue-400 uppercase font-black tracking-wider">
@@ -159,7 +159,7 @@ export default function Layout() {
               <Building2 className="text-white w-4 h-4" />
             </div>
             <span className="font-bold text-slate-900 text-sm">
-              Burj Invoice{" "}
+              Purchase order{" "}
               <span className="text-blue-600 text-[10px] ml-1">
                 {userRole.toUpperCase()}
               </span>

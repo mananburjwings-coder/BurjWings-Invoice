@@ -10,6 +10,7 @@ export default function InvoiceTemplate({ invoiceData, invoiceNumber }) {
     attractionQuantities,
     selectedSicTransports, // Destructured SIC data
     sicTransportQuantities, // Destructured SIC quantities
+    sicTransportDates, // ADDED: Destructured SIC dates
     selectedTransportation,
     transportDates,
     selectedHotels,
@@ -71,12 +72,14 @@ export default function InvoiceTemplate({ invoiceData, invoiceNumber }) {
               className="h-16 object-contain"
             />
             <div>
-              <h1 className="text-4xl font-bold text-blue-600">InvoiceBook</h1>
+              <h1 className="text-4xl font-bold text-blue-600">
+                Purchase order
+              </h1>
               <p className="text-gray-600 mt-2">Invoice Management</p>
             </div>
           </div>
           <div className="text-right">
-            <h2 className="text-2xl font-bold text-gray-800">INVOICE</h2>
+            <h2 className="text-2xl font-bold text-gray-800">Purchase order</h2>
             <p className="text-sm text-gray-600 mt-1">
               Date: {format(new Date(), "MMMM d, yyyy")}
             </p>
@@ -211,7 +214,7 @@ export default function InvoiceTemplate({ invoiceData, invoiceNumber }) {
         </div>
       )}
 
-      {/* SIC Transportation Section (NEWLY ADDED) */}
+      {/* SIC Transportation Section (UPDATED WITH DATE) */}
       {selectedSicTransports &&
         Object.keys(selectedSicTransports).length > 0 && (
           <div className="mb-8">
@@ -221,6 +224,9 @@ export default function InvoiceTemplate({ invoiceData, invoiceNumber }) {
             <table className="w-full">
               <thead className="bg-blue-50">
                 <tr>
+                  <th className="text-left p-3 text-sm font-semibold text-gray-700">
+                    Date
+                  </th>
                   <th className="text-left p-3 text-sm font-semibold text-gray-700">
                     Place Name
                   </th>
@@ -250,8 +256,20 @@ export default function InvoiceTemplate({ invoiceData, invoiceNumber }) {
                   const childTotal = childPrice * (qtys.children || 0);
                   const rowTotal = adultTotal + childTotal;
 
+                  // Retrieve the date for the current SIC item
+                  const date = sicTransportDates ? sicTransportDates[id] : null;
+
                   return (
                     <tr key={id} className="border-b border-gray-200">
+                      <td className="p-3 text-sm">
+                        {date ? (
+                          <div className="font-semibold">
+                            {formatDate(date) || date}
+                          </div>
+                        ) : (
+                          <span className="text-gray-400">TBD</span>
+                        )}
+                      </td>
                       <td className="p-3">
                         <div className="font-semibold">
                           {item.place_name || "N/A"}
@@ -518,9 +536,9 @@ export default function InvoiceTemplate({ invoiceData, invoiceNumber }) {
       </div>
 
       <div className="mt-12 pt-6 border-t border-gray-300 text-center text-gray-600 text-sm">
-        <p>Thank you for booking with InvoiceBook!</p>
+        <p>Thank you for booking with Purchase order!</p>
         <p className="mt-2">
-          For any queries, please contact us at support@invoicebook.com
+          For any queries, please contact us at support@purchaseorder.com
         </p>
       </div>
     </div>

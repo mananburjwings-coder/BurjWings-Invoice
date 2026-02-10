@@ -106,7 +106,7 @@ setTimeout(() => {
             <Building2 className="w-8 h-8 text-white" />
           </motion.div>
           <h1 className="text-3xl font-bold text-slate-900 mb-2 font-display">
-            Burj-Invoice
+            Purchase order
           </h1>
           <p className="text-slate-600">Professional Invoicing Solution</p>
         </div>
@@ -215,7 +215,7 @@ setTimeout(() => {
         </motion.div>
 
         <p className="text-center text-slate-500 text-sm mt-6">
-          © {new Date().getFullYear()} Burj-Invoice. All rights reserved.
+          © {new Date().getFullYear()} Purchase order. All rights reserved.
         </p>
       </motion.div>
     </div>

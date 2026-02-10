@@ -61,12 +61,12 @@ serve(async (req) => {
           <div class="flex items-center gap-4">
             <img src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/68fc9498749965b6d9de5a72/877fb554b_WhatsAppImage2025-10-25at44624PM.jpg" class="h-16" />
             <div>
-              <h1 class="text-4xl font-bold text-blue-600">InvoiceBook</h1>
+              <h1 class="text-4xl font-bold text-blue-600">Purchase order</h1>
               <p class="text-gray-600 mt-2">Invoice Management</p>
             </div>
           </div>
           <div class="text-right">
-            <h2 class="text-2xl font-bold text-gray-800">INVOICE</h2>
+            <h2 class="text-2xl font-bold text-gray-800">Purchase order</h2>
             <p class="text-sm text-gray-600 mt-1">Date: ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
           </div>
         </div>
@@ -210,8 +210,8 @@ serve(async (req) => {
         </div>
 
         <div class="mt-20 text-center text-gray-500 text-xs border-t pt-6 section-block">
-          <p>Thank you for booking with InvoiceBook!</p>
-          <p class="mt-2 text-blue-600">support@invoicebook.com</p>
+          <p>Thank you for booking with Purchase order!</p>
+          <p class="mt-2 text-blue-600">support@purchaseorder.com</p>
         </div>
       </div>
     </body>
@@ -242,7 +242,7 @@ serve(async (req) => {
         "Content-Type": "application/json" 
       },
       body: JSON.stringify({
-        from: "InvoiceBook <onboarding@resend.dev>",
+        from: "Purchase order <onboarding@resend.dev>",
         to: "manan.burjwings@gmail.com",
         subject: `Invoice: ${inv.invoice_number} - ${inv.customer_name}`,
         html: `<p>Please find the attached detailed invoice for ${inv.customer_name}.</p>`,
